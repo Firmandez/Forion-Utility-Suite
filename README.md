@@ -20,7 +20,7 @@ Current project version: **0.4.9**.
 
 - **Dashboard & Diagnostics**: Shows OS details, CPU architecture, local IP data, gateway status, and offline runtime checks.
 - **QR Generator**: Creates QR codes for text, links, Wi-Fi, WhatsApp, email, and vCard/contact data with live preview plus PNG/SVG export.
-- **Image Converter**: Converts and compresses batches of local images to JPEG, PNG, or WebP with resize options and Rust-side progress events.
+- **Image Converter**: Converts and compresses batches of local images to JPEG, PNG, WebP, AVIF, BMP, TIFF, ICO, TGA, QOI, PNM, SVG (and HEIC/HEIF decoding on Windows) with resize options and Rust-side progress events.
 - **PDF Tools**: Merges PDFs, splits PDFs, creates PDFs from images, and renders PDF pages to PNG images through bundled Google PDFium libraries.
 - **Text Utilities**: Formats JSON, encodes/decodes Base64 and URLs, creates slugs, and counts text locally.
 - **Hash Checker**: Generates MD5, SHA-1, and SHA-256 checksums with a streaming Rust reader for large local files.
@@ -251,6 +251,7 @@ Keep these files intact when building or distributing Orion. The app first looks
 - **License**: MIT.
 - **pdfium-render**: Rust wrapper by **ajrcarey** for binding Google PDFium. Licensed under MIT. [GitHub Repository](https://github.com/ajrcarey/pdfium-render)
 - **Google PDFium**: C++ PDF rendering engine by Google LLC. Licensed under BSD 3-Clause. [Official PDFium Site](https://pdfium.googlesource.com/pdfium/)
+- **libheif**: HEIF/HEIC file format decoder by strukturag. Licensed under LGPL. [GitHub Repository](https://github.com/strukturag/libheif). Bundled on Windows using LGPL-licensed `libde265` for decoding only (excludes GPL `x265` encoder).
 
 ---
 
@@ -264,7 +265,7 @@ Versi proyek saat ini: **0.4.9**.
 
 - **Dashboard & Diagnostics**: Menampilkan detail OS, arsitektur CPU, data IP lokal, status gateway, dan pengecekan runtime offline.
 - **QR Generator**: Membuat QR untuk teks, tautan, Wi-Fi, WhatsApp, email, dan vCard/kontak dengan pratinjau langsung serta ekspor PNG/SVG.
-- **Image Converter**: Mengonversi dan mengompresi gambar lokal secara batch ke JPEG, PNG, atau WebP dengan opsi resize dan progress event dari Rust.
+- **Image Converter**: Mengonversi dan mengompresi gambar lokal secara batch ke JPEG, PNG, WebP, AVIF, BMP, TIFF, ICO, TGA, QOI, PNM, SVG (serta dekode HEIC/HEIF di Windows) dengan opsi resize dan progress event dari Rust.
 - **PDF Tools**: Menggabungkan PDF, memecah PDF, membuat PDF dari gambar, dan merender halaman PDF menjadi PNG memakai pustaka Google PDFium yang dibundel.
 - **Text Utilities**: Memformat JSON, encode/decode Base64 dan URL, membuat slug, serta menghitung teks secara lokal.
 - **Hash Checker**: Membuat checksum MD5, SHA-1, dan SHA-256 memakai pembaca streaming di Rust untuk berkas lokal berukuran besar.
@@ -495,3 +496,4 @@ Jangan hapus file-file ini saat build atau distribusi Orion. Aplikasi akan menca
 - **Lisensi**: MIT.
 - **pdfium-render**: Wrapper Rust oleh **ajrcarey** untuk binding Google PDFium. Berlisensi MIT. [Repositori GitHub](https://github.com/ajrcarey/pdfium-render)
 - **Google PDFium**: Engine rendering PDF C++ oleh Google LLC. Berlisensi BSD 3-Clause. [Situs Resmi PDFium](https://pdfium.googlesource.com/pdfium/)
+- **libheif**: Decoder format berkas HEIF/HEIC oleh strukturag. Berlisensi LGPL. [Repositori GitHub](https://github.com/strukturag/libheif). Dibundel di Windows menggunakan `libde265` berlisensi LGPL hanya untuk dekode (mengecualikan encoder GPL `x265`).

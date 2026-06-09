@@ -15,10 +15,13 @@ import { Input } from "@/components/ui/Input";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Select } from "@/components/ui/Select";
 import { Toggle } from "@/components/ui/Toggle";
-import type { AppBootstrapState } from "@/types/app";
+import type { AppBootstrapState, ImageOutputFormat } from "@/types/app";
 import { ImageBatchDropZone } from "./ImageBatchDropZone";
 import { ImageConversionResultList } from "./ImageConversionResultList";
-import { imageOutputFormatOptions } from "./image-converter.utils";
+import {
+  getImageFormatDefinition,
+  getImageOutputFormatOptions,
+} from "./image-formats";
 import { useImageConverter } from "./useImageConverter";
 
 export function ImageConverterWorkspace() {
@@ -42,6 +45,8 @@ export function ImageConverterWorkspace() {
     response,
     errorMessage,
     isDesktopRuntime,
+    runtimePlatform,
+    acceptedFormatsDescription,
     pickImages,
     pickOutputFolder,
     removeFile,
@@ -56,6 +61,8 @@ export function ImageConverterWorkspace() {
     copyOutputPath,
     runConversion,
   } = useImageConverter(bootstrap, defaultOutputFolder);
+  const selectedFormat = getImageFormatDefinition(outputFormat);
+  const imageOutputFormatOptions = getImageOutputFormatOptions(runtimePlatform);
 
   const summaryRows = response
     ? [
@@ -68,7 +75,7 @@ export function ImageConverterWorkspace() {
         { label: "Queue size", value: String(files.length), mono: true },
         { label: "Target format", value: outputFormat.toUpperCase() },
         { label: "Resize", value: resizeEnabled ? "Enabled" : "Disabled" },
-        { label: "Compression", value: compress ? "Enabled" : "Disabled" },
+        { label: "Compression", value: selectedFormat.usesCompression && compress ? "Enabled" : "Disabled" },
       ];
 
   return (
@@ -82,6 +89,7 @@ export function ImageConverterWorkspace() {
             files={files}
             isDragActive={isWindowDragActive}
             disabled={status === "loading"}
+            acceptedFormats={acceptedFormatsDescription}
             onPick={pickImages}
             onClear={clearQueue}
             onRemove={removeFile}
@@ -113,19 +121,19 @@ export function ImageConverterWorkspace() {
             <div className="grid gap-3 sm:grid-cols-2">
               <Select
                 label="Target format"
-                hint="JPG for smaller files, PNG for lossless output."
+                hint={selectedFormat.description}
                 options={imageOutputFormatOptions}
                 value={outputFormat}
-                onChange={(event) => updateOutputFormat(event.target.value as "jpg" | "png")}
+                onChange={(event) => updateOutputFormat(event.target.value as ImageOutputFormat)}
               />
               <Input
-                label="JPG quality"
-                hint="1-100. Used only for JPG."
+                label={selectedFormat.qualityLabel ?? "Image quality"}
+                hint={selectedFormat.usesQuality ? `1-100. Used only for ${selectedFormat.label}.` : `Not used for ${selectedFormat.label}.`}
                 inputMode="numeric"
                 value={qualityInput}
                 onChange={(event) => updateQualityInput(event.target.value)}
                 onBlur={normalizeQualityInput}
-                disabled={outputFormat !== "jpg"}
+                disabled={!selectedFormat.usesQuality}
               />
             </div>
 
@@ -159,9 +167,10 @@ export function ImageConverterWorkspace() {
 
             <Toggle
               label="Enable compression"
-              hint="PNG uses stronger compression; JPG follows quality."
-              checked={compress}
+              hint={selectedFormat.usesCompression ? "Use stronger lossless compression." : `Not used for ${selectedFormat.label}.`}
+              checked={selectedFormat.usesCompression && compress}
               onCheckedChange={updateCompress}
+              disabled={!selectedFormat.usesCompression}
             />
 
             <div className="flex flex-wrap gap-2">

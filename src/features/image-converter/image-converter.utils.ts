@@ -1,4 +1,3 @@
-import type { SelectOption } from "@/types/app";
 import type {
   ImageConversionToastSummary,
   ImageConverterSnapshot,
@@ -6,14 +5,12 @@ import type {
   ImageQueueItem,
   ParsedResizeOptions,
 } from "./image-converter.types";
+import {
+  getImageFormatDefinition,
+  isSupportedImageExtension,
+} from "./image-formats";
 
 export const IMAGE_CONVERSION_PROGRESS_EVENT = "image-conversion-progress";
-export const SUPPORTED_IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "webp"] as const;
-
-export const imageOutputFormatOptions: SelectOption[] = [
-  { value: "jpg", label: "JPG" },
-  { value: "png", label: "PNG" },
-];
 
 export function getBaseName(path: string) {
   return path.split(/[/\\]/).pop() || path;
@@ -24,7 +21,7 @@ export function getExtension(path: string) {
 }
 
 export function isSupportedImagePath(path: string) {
-  return SUPPORTED_IMAGE_EXTENSIONS.includes(getExtension(path) as (typeof SUPPORTED_IMAGE_EXTENSIONS)[number]);
+  return isSupportedImageExtension(getExtension(path));
 }
 
 export function deduplicateImagePaths(paths: string[]) {
@@ -103,13 +100,15 @@ export function validateImageConversion(snapshot: ImageConverterSnapshot): Image
     };
   }
 
-  if (snapshot.outputFormat === "jpg") {
+  const format = getImageFormatDefinition(snapshot.outputFormat);
+
+  if (format.usesQuality) {
     const quality = parsePositiveInteger(snapshot.qualityInput);
 
     if (!quality || quality < 1 || quality > 100) {
       return {
         valid: false,
-        message: "JPG quality must be a number from 1 to 100.",
+        message: `${format.label} quality must be a number from 1 to 100.`,
       };
     }
   }
@@ -160,12 +159,14 @@ export function summarizeConversionToast(successCount: number, failedCount: numb
   };
 }
 
-export function describeOutputMode(outputFormat: string, compress: boolean) {
-  if (outputFormat === "jpg") {
-    return "JPG is useful for smaller files with adjustable quality.";
+export function describeOutputMode(outputFormat: ImageConverterSnapshot["outputFormat"], compress: boolean) {
+  const format = getImageFormatDefinition(outputFormat);
+
+  if (format.usesCompression) {
+    return compress
+      ? `${format.label} will use stronger compression to reduce file size.`
+      : `${format.label} will use lighter compression for faster processing.`;
   }
 
-  return compress
-    ? "PNG will use stronger compression to reduce file size."
-    : "PNG will use lighter compression for faster processing.";
+  return format.description;
 }

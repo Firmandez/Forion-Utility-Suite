@@ -9,7 +9,14 @@ import type {
   ConvertImagesOptionsRequest,
   ImageConversionProgressResponse,
   ImageConversionResponse,
+  ImageOutputFormat,
 } from "@/types/app";
+import {
+  describeAcceptedImageFormats,
+  getImageFormatDefinition,
+  inferRuntimePlatform,
+  SUPPORTED_IMAGE_EXTENSIONS,
+} from "./image-formats";
 import type { ImageConverterStatus, ImageQueueItem } from "./image-converter.types";
 import {
   buildResizeOptions,
@@ -26,7 +33,7 @@ import {
 interface ImageConverterState {
   files: ImageQueueItem[];
   outputFolderPath?: string;
-  outputFormat: "jpg" | "png";
+  outputFormat: ImageOutputFormat;
   qualityInput: string;
   resizeEnabled: boolean;
   resizeWidth: string;
@@ -43,6 +50,8 @@ interface ImageConverterState {
 
 export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFolder?: string) {
   const isDesktopRuntime = bootstrap.source === "rust";
+  const runtimePlatform = inferRuntimePlatform(bootstrap.data.platformLabel);
+  const acceptedFormatsDescription = describeAcceptedImageFormats(runtimePlatform);
   const [state, setState] = useState<ImageConverterState>({
     files: [],
     outputFormat: "jpg",
@@ -92,7 +101,7 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
     if (invalidPaths.length > 0) {
       notify.info(
         "Unsupported files skipped",
-        `${invalidPaths.length} files were ignored because they are not PNG, JPG, JPEG, or WEBP.`,
+        `${invalidPaths.length} files were ignored because their format is not supported.`,
       );
     }
   });
@@ -110,7 +119,7 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
       filters: [
         {
           name: "Supported images",
-          extensions: ["png", "jpg", "jpeg", "webp"],
+          extensions: [...SUPPORTED_IMAGE_EXTENSIONS],
         },
       ],
     });
@@ -181,7 +190,7 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
     notify.info("Queue cleared", "Image queue and conversion results have been cleared.");
   });
 
-  const updateOutputFormat = useEffectEvent((value: "jpg" | "png") => {
+  const updateOutputFormat = useEffectEvent((value: ImageOutputFormat) => {
     startTransition(() => {
       setState((current) => ({
         ...current,
@@ -288,7 +297,9 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
       inputPaths: state.files.map((file) => file.path),
       outputFolderPath: state.outputFolderPath?.trim() || defaultOutputFolder?.trim() || "",
       outputFormat: state.outputFormat,
-      quality: state.outputFormat === "jpg" ? Number(clampQualityInput(state.qualityInput)) : undefined,
+      quality: getImageFormatDefinition(state.outputFormat).usesQuality
+        ? Number(clampQualityInput(state.qualityInput))
+        : undefined,
       resize: buildResizeOptions(state),
       compress: state.compress,
     };
@@ -416,6 +427,8 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
   return {
     ...state,
     isDesktopRuntime,
+    runtimePlatform,
+    acceptedFormatsDescription,
     outputFolderPath: state.outputFolderPath?.trim() || defaultOutputFolder?.trim() || undefined,
     outputFolderSource: state.outputFolderPath?.trim() ? "custom" : defaultOutputFolder?.trim() ? "default" : "unset",
     outputModeDescription: describeOutputMode(state.outputFormat, state.compress),
@@ -423,7 +436,7 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
     pickOutputFolder: () => void pickOutputFolder(),
     removeFile: (path: string) => removeFile(path),
     clearQueue: () => clearQueue(),
-    updateOutputFormat: (value: "jpg" | "png") => updateOutputFormat(value),
+    updateOutputFormat: (value: ImageOutputFormat) => updateOutputFormat(value),
     updateQualityInput: (value: string) => updateQualityInput(value),
     normalizeQualityInput: () => normalizeQualityInput(),
     updateResizeEnabled: (checked: boolean) => updateResizeEnabled(checked),

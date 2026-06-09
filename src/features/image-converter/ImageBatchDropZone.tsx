@@ -7,6 +7,7 @@ interface ImageBatchDropZoneProps {
   files: ImageQueueItem[];
   isDragActive: boolean;
   disabled?: boolean;
+  acceptedFormats: string;
   onPick: () => void;
   onClear: () => void;
   onRemove: (path: string) => void;
@@ -16,6 +17,7 @@ export function ImageBatchDropZone({
   files,
   isDragActive,
   disabled = false,
+  acceptedFormats,
   onPick,
   onClear,
   onRemove,
@@ -37,7 +39,7 @@ export function ImageBatchDropZone({
             <div className="text-sm font-semibold text-(--text-primary)">
               {isDragActive ? "Drop images to add them" : "Drop multiple images into this area"}
             </div>
-            <div className="mt-1 text-xs leading-4 text-(--text-secondary)">PNG, JPG, JPEG, and WEBP.</div>
+            <div className="mt-1 max-w-xl text-xs leading-4 text-(--text-secondary)">{acceptedFormats}.</div>
           </div>
           <div className="flex flex-wrap justify-center gap-2">
             <Button variant="outline" leadingIcon={FolderPlus} onClick={onPick} disabled={disabled}>

@@ -3,6 +3,7 @@
     "targets": ["nsis"],
     "resources": [
       "resources/pdfium/windows-x64/pdfium.dll",
+      "resources/tools/libheif/*",
       "resources/tools/yt-dlp/*"
     ]
   }

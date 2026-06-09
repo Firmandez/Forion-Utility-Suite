@@ -98,14 +98,12 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: v__VERSION__
-          releaseName: "Orion v__VERSION__"
+          releaseName: "Orion Utility Suite v__VERSION__"
           releaseBody: |
-            ### Detail Update v__VERSION__
+            ### Update Details v__VERSION__
             * (Tambahkan detail fitur baru atau perubahan di sini...)
             * (Perbaikan bug atau peningkatan performa...)
-            
-            ---
-            *Rilis ini ditandatangani secara digital demi keamanan sistem dan integritas aplikasi.*
+            * (Tambahkan informasi lainnya...)
           releaseDraft: true # Menghasilkan rilis sebagai DRAFT di GitHub agar Anda bisa meninjau sebelum dipublikasikan
           prerelease: false
 

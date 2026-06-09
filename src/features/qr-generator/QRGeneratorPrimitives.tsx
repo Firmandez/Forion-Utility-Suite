@@ -1,6 +1,11 @@
 import { AlertTriangle, CheckCircle2, Info, ShieldCheck, type LucideIcon } from "lucide-react";
-import { useId } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import {
+  resolveRightOpeningTooltipMaxWidth,
+  resolveTooltipSide,
+  type TooltipSide,
+} from "./tooltip-position";
 
 const scanProtectionRecommendations = [
   ["L - Compact", "Best for clean digital use and short content without a logo."],
@@ -9,11 +14,62 @@ const scanProtectionRecommendations = [
   ["H - Logo-safe", "Recommended for center logos or harsh scanning conditions."],
 ] as const;
 
+const tooltipBoundaryPadding = 16;
+const preferredTooltipWidth = 320;
+
 export function ScanProtectionTooltip() {
   const tooltipId = useId();
+  const wrapperRef = useRef<HTMLSpanElement>(null);
+  const [tooltipSide, setTooltipSide] = useState<TooltipSide>("left");
+  const [tooltipMaxWidth, setTooltipMaxWidth] = useState(preferredTooltipWidth);
+
+  const updateTooltipSide = useCallback(() => {
+    const wrapper = wrapperRef.current;
+
+    if (!wrapper) {
+      return;
+    }
+
+    const wrapperRect = wrapper.getBoundingClientRect();
+    const viewportTooltipWidth = Math.min(
+      preferredTooltipWidth,
+      Math.max(0, window.innerWidth - tooltipBoundaryPadding * 2),
+    );
+    const nextSide = resolveTooltipSide({
+      anchorRight: wrapperRect.right,
+      collisionBoundaryLeft: Math.max(
+        tooltipBoundaryPadding,
+        (wrapper.closest("main")?.getBoundingClientRect().left ?? 0) + tooltipBoundaryPadding,
+      ),
+      tooltipWidth: viewportTooltipWidth,
+    });
+    const nextMaxWidth = nextSide === "right"
+      ? resolveRightOpeningTooltipMaxWidth({
+          anchorLeft: wrapperRect.left,
+          preferredTooltipWidth: viewportTooltipWidth,
+          viewportPadding: tooltipBoundaryPadding,
+          viewportWidth: window.innerWidth,
+        })
+      : viewportTooltipWidth;
+
+    setTooltipSide((currentSide) => currentSide === nextSide ? currentSide : nextSide);
+    setTooltipMaxWidth((currentWidth) => currentWidth === nextMaxWidth ? currentWidth : nextMaxWidth);
+  }, []);
+
+  useLayoutEffect(() => {
+    updateTooltipSide();
+    window.addEventListener("resize", updateTooltipSide);
+
+    return () => window.removeEventListener("resize", updateTooltipSide);
+  }, [updateTooltipSide]);
 
   return (
-    <span className="group relative inline-flex">
+    <span
+      ref={wrapperRef}
+      className="group relative inline-flex"
+      onMouseEnter={updateTooltipSide}
+      onFocusCapture={updateTooltipSide}
+    >
       <button
         type="button"
         aria-label="Scan protection recommendations"
@@ -25,7 +81,11 @@ export function ScanProtectionTooltip() {
       <span
         id={tooltipId}
         role="tooltip"
-        className="invisible pointer-events-none absolute right-0 top-6 z-50 w-80 max-w-[calc(100vw-2rem)] translate-y-1 rounded-lg border bg-(--surface-4) p-3 text-left opacity-0 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100"
+        style={{ maxWidth: tooltipMaxWidth }}
+        className={cn(
+          "invisible pointer-events-none absolute top-6 z-50 w-80 max-w-[calc(100vw-2rem)] translate-y-1 rounded-lg border bg-(--surface-4) p-3 text-left opacity-0 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100",
+          tooltipSide === "right" ? "left-0" : "right-0",
+        )}
       >
         <span className="block text-xs font-semibold text-(--text-primary)">Recommended use</span>
         <span className="mt-2 grid gap-2">

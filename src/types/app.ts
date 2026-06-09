@@ -130,7 +130,20 @@ export interface HashProgressResponse {
   status: string;
 }
 
-export type ImageOutputFormat = "jpg" | "png";
+export type ImageOutputFormat =
+  | "jpg"
+  | "png"
+  | "webp"
+  | "avif"
+  | "bmp"
+  | "tiff"
+  | "ico"
+  | "tga"
+  | "qoi"
+  | "pnm"
+  | "svg"
+  | "heic"
+  | "heif";
 export type ImageConversionStatus = "success" | "failed";
 
 export interface ImageResizeOptionsRequest {

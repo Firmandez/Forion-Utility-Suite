@@ -66,6 +66,17 @@ pub struct HashProgressPayload {
 pub enum ImageOutputFormatPayload {
     Jpg,
     Png,
+    Webp,
+    Avif,
+    Bmp,
+    Tiff,
+    Ico,
+    Tga,
+    Qoi,
+    Pnm,
+    Svg,
+    Heic,
+    Heif,
 }
 
 #[derive(Debug, Clone, Deserialize)]
