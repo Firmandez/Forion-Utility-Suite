@@ -44,11 +44,11 @@ jobs:
 
           # Download yt-dlp
           Write-Host "Downloading yt-dlp..."
-          Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/download/2026.03.17/yt-dlp.exe" -OutFile "src-tauri/resources/tools/yt-dlp/yt-dlp.exe"
+          Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile "src-tauri/resources/tools/yt-dlp/yt-dlp.exe"
 
           # Download ffmpeg essentials build
           Write-Host "Downloading ffmpeg..."
-          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-8.1.1-essentials_build.zip" -OutFile "ffmpeg.zip"
+          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile "ffmpeg.zip"
 
           # Extract and copy ffmpeg.exe and ffprobe.exe
           Expand-Archive -Path "ffmpeg.zip" -DestinationPath "ffmpeg_temp" -Force
