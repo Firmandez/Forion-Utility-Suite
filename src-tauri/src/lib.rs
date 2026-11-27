@@ -36,6 +36,7 @@ pub fn run() {
             commands::get_wifi_networks,
             commands::get_active_wifi_interface,
             commands::open_external_url,
+            commands::open_folder,
             commands::check_ytdlp_available,
             commands::fetch_ytdlp_info,
             commands::start_ytdlp_download,
@@ -43,5 +44,5 @@ pub fn run() {
             commands::update_ytdlp
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Orion Utility Suite");
+        .expect("error while running Forion Utility Suite");
 }

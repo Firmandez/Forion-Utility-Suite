@@ -104,9 +104,15 @@ export function ScanProtectionTooltip() {
 export function ValidationPanel({ errors, warnings }: { errors: string[]; warnings: string[] }) {
   if (errors.length === 0 && warnings.length === 0) {
     return (
-      <div className="rounded-xl border border-emerald-400/18 bg-emerald-500/10 p-3">
+      <div
+        className="rounded-xl border p-3"
+        style={{
+          backgroundColor: "var(--status-ok-bg)",
+          borderColor: "var(--status-ok-border)",
+        }}
+      >
         <div className="flex items-start gap-3">
-          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-300" />
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0" style={{ color: "var(--status-ok-text)" }} />
           <div>
             <div className="text-sm font-semibold text-(--text-primary)">QR content ready</div>
             <div className="mt-1 text-xs leading-4 text-(--text-secondary)">Preview and export are ready.</div>
@@ -119,17 +125,33 @@ export function ValidationPanel({ errors, warnings }: { errors: string[]; warnin
   return (
     <div className="grid gap-3">
       {errors.map((error) => (
-        <div key={error} className="rounded-xl border border-rose-400/18 bg-rose-500/10 p-3 text-sm text-rose-100">
+        <div
+          key={error}
+          className="rounded-xl border p-3 text-sm"
+          style={{
+            backgroundColor: "var(--status-danger-bg)",
+            borderColor: "var(--status-danger-border)",
+            color: "var(--status-danger-text)",
+          }}
+        >
           <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-300" />
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
             <span className="leading-5">{error}</span>
           </div>
         </div>
       ))}
       {warnings.map((warning) => (
-        <div key={warning} className="rounded-xl border border-amber-400/18 bg-amber-500/10 p-3 text-sm text-amber-100">
+        <div
+          key={warning}
+          className="rounded-xl border p-3 text-sm"
+          style={{
+            backgroundColor: "var(--status-warn-bg)",
+            borderColor: "var(--status-warn-border)",
+            color: "var(--status-warn-text)",
+          }}
+        >
           <div className="flex items-start gap-2.5">
-            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-amber-300" />
+            <ShieldCheck className="mt-0.5 size-4 shrink-0" />
             <span className="leading-5">{warning}</span>
           </div>
         </div>
@@ -213,10 +235,10 @@ export function RangeField({
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(Number(event.target.value))}
-        className="mt-3 h-2 w-full cursor-pointer appearance-none rounded-full bg-white/10 disabled:cursor-not-allowed"
-        style={{ accentColor: "var(--accent-strong)" }}
+        className="mt-3 h-2 w-full cursor-pointer appearance-none rounded-full bg-(--surface-3) disabled:cursor-not-allowed"
+        style={{ accentColor: "var(--accent)" }}
       />
-      <div className="mt-2 flex items-center justify-between text-[10px] uppercase tracking-widest text-(--text-muted)">
+      <div className="mt-2 flex items-center justify-between font-mono text-[11px] tabular-nums text-(--text-muted)">
         <span>
           {min}
           {suffix}
@@ -241,16 +263,28 @@ export function ReadinessItem({
   description: string;
   tone: "cyan" | "emerald" | "amber";
 }) {
-  const toneClassMap = {
-    cyan: "border border-(--accent-soft) bg-(--accent-surface) text-(--accent-strong)",
-    emerald: "bg-emerald-500/10 text-emerald-300",
-    amber: "bg-amber-500/10 text-amber-300",
+  const toneStyleMap = {
+    cyan: {
+      backgroundColor: "var(--status-info-bg)",
+      borderColor: "var(--status-info-border)",
+      color: "var(--status-info-text)",
+    },
+    emerald: {
+      backgroundColor: "var(--status-ok-bg)",
+      borderColor: "var(--status-ok-border)",
+      color: "var(--status-ok-text)",
+    },
+    amber: {
+      backgroundColor: "var(--status-warn-bg)",
+      borderColor: "var(--status-warn-border)",
+      color: "var(--status-warn-text)",
+    },
   };
 
   return (
-    <div className="rounded-lg border bg-black/10 p-3">
+    <div className="rounded-lg border bg-(--surface-inset) p-3">
       <div className="flex items-start gap-3">
-        <div className={cn("flex size-8 items-center justify-center rounded-lg", toneClassMap[tone])}>
+        <div className="flex size-8 items-center justify-center rounded-lg border" style={toneStyleMap[tone]}>
           <Icon className="size-4" />
         </div>
         <div>

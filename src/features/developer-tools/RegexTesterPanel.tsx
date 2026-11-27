@@ -1,5 +1,5 @@
 import { Braces, CheckCircle2, CircleAlert, ClipboardCopy, Eraser } from "lucide-react";
-import { useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { TextArea } from "@/components/ui/TextArea";
@@ -19,7 +19,13 @@ export function RegexTesterPanel({ className }: RegexTesterPanelProps) {
   const [pattern, setPattern] = useState(defaultPattern);
   const [flags, setFlags] = useState("g");
   const [sampleText, setSampleText] = useState(defaultSampleText);
-  const result = testRegexPattern(pattern, flags, sampleText);
+  const deferredPattern = useDeferredValue(pattern);
+  const deferredFlags = useDeferredValue(flags);
+  const deferredSampleText = useDeferredValue(sampleText);
+  const result = useMemo(
+    () => testRegexPattern(deferredPattern, deferredFlags, deferredSampleText),
+    [deferredPattern, deferredFlags, deferredSampleText],
+  );
 
   const handleCopy = async () => {
     if (result.state !== "ready" || !result.copyValue) {
@@ -103,26 +109,26 @@ export function RegexTesterPanel({ className }: RegexTesterPanelProps) {
             <div className="space-y-3">
               {result.matches.length > 0 ? (
                 result.matches.map((match) => (
-                  <div key={`${match.matchNumber}-${match.index}-${match.value}`} className="rounded-xl border bg-black/10 p-3">
+                  <div key={`${match.matchNumber}-${match.index}-${match.value}`} className="rounded-xl border bg-(--surface-inset) p-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="text-sm font-semibold text-(--text-primary)">Match #{match.matchNumber}</div>
-                      <div className="rounded-full border px-3 py-1 text-[11px] uppercase tracking-widest text-(--text-muted)">
+                      <div className="rounded-full border px-3 py-1 font-mono text-[11px] tabular-nums text-(--text-muted)">
                         Index {match.index}
                       </div>
                     </div>
-                    <div className="mt-2 break-all rounded-lg border bg-white/5 px-3 py-2 font-mono text-sm text-(--text-primary)">
+                    <div className="mt-2 break-all rounded-lg border bg-(--surface-2) px-3 py-2 font-mono text-sm text-(--text-primary)">
                       {match.value}
                     </div>
-                    <div className="mt-3 text-xs uppercase tracking-widest text-(--text-muted)">Capture groups</div>
+                    <div className="mt-3 text-xs font-medium text-(--text-muted)">Capture groups</div>
                     <div className="mt-2 space-y-2">
                       {match.captureGroups.length > 0 ? (
                         match.captureGroups.map((group, index) => (
-                          <div key={`${match.matchNumber}-group-${index}`} className="rounded-lg border bg-white/5 px-3 py-2 font-mono text-sm text-(--text-secondary)">
+                          <div key={`${match.matchNumber}-group-${index}`} className="rounded-lg border bg-(--surface-2) px-3 py-2 font-mono text-sm text-(--text-secondary)">
                             Group {index + 1}: {group}
                           </div>
                         ))
                       ) : (
-                        <div className="rounded-lg border bg-white/5 px-3 py-2 text-sm text-(--text-secondary)">
+                        <div className="rounded-lg border bg-(--surface-2) px-3 py-2 text-sm text-(--text-secondary)">
                           No capture groups in this match.
                         </div>
                       )}
@@ -130,7 +136,7 @@ export function RegexTesterPanel({ className }: RegexTesterPanelProps) {
                   </div>
                 ))
               ) : (
-                <div className="rounded-xl border bg-white/5 p-3 text-sm leading-5 text-(--text-secondary)">
+                <div className="rounded-xl border bg-(--surface-2) p-3 text-sm leading-5 text-(--text-secondary)">
                   Regex is valid, but no matches were found in the active sample text.
                 </div>
               )}
@@ -146,8 +152,8 @@ export function RegexTesterPanel({ className }: RegexTesterPanelProps) {
 
 function MatchStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border bg-white/5 p-2.5">
-      <div className="text-xs uppercase tracking-widest text-(--text-muted)">{label}</div>
+    <div className="rounded-lg border bg-(--surface-inset) p-2.5">
+      <div className="text-xs font-medium text-(--text-muted)">{label}</div>
       <div className="mt-2 break-words text-sm font-semibold text-(--text-primary)">{value}</div>
     </div>
   );
@@ -163,19 +169,34 @@ function ToolNotice({
   description: string;
 }) {
   const Icon = tone === "success" ? CheckCircle2 : CircleAlert;
-  const toneClassName =
+  const noticeStyle =
     tone === "success"
-      ? "border-emerald-400/18 bg-emerald-500/10 text-(--text-secondary)"
+      ? {
+          backgroundColor: "var(--status-ok-bg)",
+          borderColor: "var(--status-ok-border)",
+          color: "var(--text-secondary)",
+        }
       : tone === "error"
-        ? "border-rose-400/18 bg-rose-500/10 text-rose-100/90"
-        : "border-(--border-subtle) bg-white/5 text-(--text-secondary)";
+        ? {
+            backgroundColor: "var(--status-danger-bg)",
+            borderColor: "var(--status-danger-border)",
+            color: "var(--status-danger-text)",
+          }
+        : undefined;
+  const iconColor =
+    tone === "success"
+      ? "var(--status-ok-text)"
+      : tone === "error"
+        ? "var(--status-danger-text)"
+        : "var(--accent-text)";
 
   return (
-    <div className={`rounded-lg border p-3 ${toneClassName}`}>
+    <div
+      style={noticeStyle}
+      className={`rounded-lg border p-3 ${tone === "idle" ? "border-(--border-subtle) bg-(--surface-2) text-(--text-secondary)" : ""}`}
+    >
       <div className="flex items-start gap-3">
-        <Icon
-          className={`mt-0.5 size-5 shrink-0 ${tone === "success" ? "text-emerald-300" : tone === "error" ? "text-rose-300" : "text-(--accent-strong)"}`}
-        />
+        <Icon className="mt-0.5 size-5 shrink-0" style={{ color: iconColor }} />
         <div>
           <div className="text-sm font-semibold text-(--text-primary)">{title}</div>
           <div className="mt-1 text-xs leading-4">{description}</div>

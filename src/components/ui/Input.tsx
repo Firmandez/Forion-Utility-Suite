@@ -33,7 +33,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           id={inputId}
           ref={ref}
           className={cn(
-            "orion-input h-9 w-full rounded-lg border bg-(--surface-2) px-3 text-[13px] text-(--text-primary) outline-none transition placeholder:text-(--text-muted) focus:border-(--accent-soft) focus:ring-2 focus:ring-(--accent-surface)",
+            "forion-input h-9 w-full rounded-lg border bg-(--surface-2) px-3 text-[13px] text-(--text-primary) outline-none transition placeholder:text-(--text-muted) focus:border-(--accent) focus:ring-2 focus:ring-(--accent-soft)",
             Icon && "pl-9",
             isPassword && "pr-11",
             className,
@@ -44,7 +44,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         {isPassword ? (
           <button
             type="button"
-            className="absolute right-2 top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-(--text-muted) transition hover:bg-white/8 hover:text-(--text-primary) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--accent-surface)"
+            className="absolute right-2 top-1/2 inline-flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-(--text-muted) transition hover:bg-(--surface-hover) hover:text-(--text-primary) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--accent)"
             aria-label={showPassword ? "Hide password" : "Show password"}
             onClick={(event) => {
               event.preventDefault();

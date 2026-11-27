@@ -1,7 +1,7 @@
 import { CheckCircle2, ClipboardCopy, TriangleAlert } from "lucide-react";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Button } from "@/components/ui/Button";
-import { cn, truncateMiddle } from "@/lib/utils";
+import { truncateMiddle } from "@/lib/utils";
 import type { ImageConversionFileResultResponse } from "@/types/app";
 
 interface ImageConversionResultListProps {
@@ -37,12 +37,20 @@ export function ImageConversionResultList({
                     {truncateMiddle(result.inputPath.split(/[/\\]/).pop() || result.inputPath, 28, 18)}
                   </div>
                   <span
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest",
+                    style={
                       isSuccess
-                        ? "border border-emerald-400/18 bg-emerald-500/10 text-emerald-200"
-                        : "border border-rose-400/18 bg-rose-500/10 text-rose-200",
-                    )}
+                        ? {
+                            backgroundColor: "var(--status-ok-bg)",
+                            borderColor: "var(--status-ok-border)",
+                            color: "var(--status-ok-text)",
+                          }
+                        : {
+                            backgroundColor: "var(--status-danger-bg)",
+                            borderColor: "var(--status-danger-border)",
+                            color: "var(--status-danger-text)",
+                          }
+                    }
+                    className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider"
                   >
                     {isSuccess ? <CheckCircle2 className="size-3.5" /> : <TriangleAlert className="size-3.5" />}
                     {isSuccess ? "Success" : "Failed"}
@@ -51,21 +59,21 @@ export function ImageConversionResultList({
 
                 <div className="mt-2 space-y-1.5 text-sm leading-5">
                   <div>
-                    <div className="text-[11px] uppercase tracking-widest text-(--text-muted)">Input path</div>
+                    <div className="text-[11px] font-medium text-(--text-muted)">Input path</div>
                     <div className="break-all font-mono text-[12px] text-(--text-secondary)">{result.inputPath}</div>
                   </div>
 
                   {result.outputPath ? (
                     <div>
-                      <div className="text-[11px] uppercase tracking-widest text-(--text-muted)">Output path</div>
+                      <div className="text-[11px] font-medium text-(--text-muted)">Output path</div>
                       <div className="break-all font-mono text-[12px] text-(--text-primary)">{result.outputPath}</div>
                     </div>
                   ) : null}
 
                   {result.errorMessage ? (
                     <div>
-                      <div className="text-[11px] uppercase tracking-widest text-(--text-muted)">Error</div>
-                      <div className="text-rose-100/90">{result.errorMessage}</div>
+                      <div className="text-[11px] font-medium text-(--text-muted)">Error</div>
+                      <div style={{ color: "var(--status-danger-text)" }}>{result.errorMessage}</div>
                     </div>
                   ) : null}
                 </div>

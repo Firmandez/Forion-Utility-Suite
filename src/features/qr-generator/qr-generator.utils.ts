@@ -12,7 +12,7 @@ export const DEFAULT_QR_SIZE = 360;
 export const MIN_LOGO_SIZE_PERCENT = 12;
 export const MAX_LOGO_SIZE_PERCENT = 28;
 export const DEFAULT_LOGO_SIZE_PERCENT = 22;
-export const PREVIEW_PLACEHOLDER_DATA = "https://orion-utility-suite.local/preview";
+export const PREVIEW_PLACEHOLDER_DATA = "https://forion-utility-suite.local/preview";
 
 export const qrPresetDefinitions: QRPresetDefinition[] = [
   {
@@ -117,7 +117,7 @@ export function buildQrPayload(form: QRFormState, hasLogo: boolean): QRBuildResu
   const warnings: string[] = [];
   const effectiveCorrectionLevel = hasLogo ? "H" : form.errorCorrectionLevel;
   let data = "";
-  let fileStem = "orion-qr";
+  let fileStem = "forion-qr";
 
   if (!isValidHex(form.foregroundColor)) {
     errors.push("Foreground color must be a 6-digit hex value, for example #0F172A.");
@@ -150,7 +150,7 @@ export function buildQrPayload(form: QRFormState, hasLogo: boolean): QRBuildResu
   switch (form.preset) {
     case "text": {
       data = form.rawText.trim();
-      fileStem = "orion-qr-text";
+      fileStem = "forion-qr-text";
       if (!data) {
         errors.push("Text/link input cannot be empty.");
       }
@@ -158,7 +158,7 @@ export function buildQrPayload(form: QRFormState, hasLogo: boolean): QRBuildResu
     }
     case "url": {
       const normalizedUrl = normalizeUrl(form.url);
-      fileStem = "orion-qr-url";
+      fileStem = "forion-qr-url";
       if (!normalizedUrl) {
         errors.push("URL must be valid. Add a complete domain or the correct protocol.");
       } else {
@@ -167,7 +167,7 @@ export function buildQrPayload(form: QRFormState, hasLogo: boolean): QRBuildResu
       break;
     }
     case "wifi": {
-      fileStem = "orion-qr-wifi";
+      fileStem = "forion-qr-wifi";
       const ssid = form.wifiSsid.trim();
       const password = form.wifiPassword.trim();
       const identity = form.wifiIdentity.trim();
@@ -207,7 +207,7 @@ export function buildQrPayload(form: QRFormState, hasLogo: boolean): QRBuildResu
       break;
     }
     case "whatsapp": {
-      fileStem = "orion-qr-whatsapp";
+      fileStem = "forion-qr-whatsapp";
       const normalizedPhone = normalizePhoneNumber(form.whatsappPhone);
 
       if (!normalizedPhone) {
@@ -223,7 +223,7 @@ export function buildQrPayload(form: QRFormState, hasLogo: boolean): QRBuildResu
       break;
     }
     case "email": {
-      fileStem = "orion-qr-email";
+      fileStem = "forion-qr-email";
       const email = form.emailTo.trim();
 
       if (!isValidEmail(email)) {
@@ -242,7 +242,7 @@ export function buildQrPayload(form: QRFormState, hasLogo: boolean): QRBuildResu
       break;
     }
     case "vcard": {
-      fileStem = "orion-qr-contact";
+      fileStem = "forion-qr-contact";
       const firstName = form.contactFirstName.trim();
       const lastName = form.contactLastName.trim();
       const organization = form.contactOrganization.trim();

@@ -30,7 +30,7 @@ export function useAppBootstrap() {
           });
         });
       } catch (error) {
-        console.warn("Orion bootstrap fallback activated:", error);
+        console.warn("Forion bootstrap fallback activated:", error);
 
         if (!active) {
           return;
@@ -41,7 +41,7 @@ export function useAppBootstrap() {
             status: "ready",
             source: "mock",
             data: fallbackBootstrap,
-            errorMessage: "Some file features are available when Orion is opened as a desktop app.",
+            errorMessage: "Some file features are available when Forion is opened as a desktop app.",
           });
         });
       }

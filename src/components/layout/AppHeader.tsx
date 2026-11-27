@@ -19,13 +19,18 @@ export function AppHeader({ onOpenSidebar }: AppHeaderProps) {
     .find(Boolean);
 
   return (
-    <header className="border-b border-(--border-subtle) bg-(--surface-1) px-3.5 py-2.5 backdrop-blur-2xl sm:px-4 lg:px-5">
-      <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex items-start gap-3">
+    <header className="border-b border-(--border-subtle) bg-(--surface-1) px-3.5 py-2.5 sm:px-4 lg:px-5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={onOpenSidebar} aria-label="Open sidebar">
             <Menu className="size-4" />
           </Button>
-          <h1 className="text-lg font-semibold text-(--text-primary)">{currentHandle?.title ?? "Orion Utility Suite"}</h1>
+          <div className="min-w-0">
+            <h1 className="text-lg font-semibold text-(--text-primary)">{currentHandle?.title ?? "Forion Utility Suite"}</h1>
+            {currentHandle?.subtitle ? (
+              <p className="truncate text-xs text-(--text-muted)">{currentHandle.subtitle}</p>
+            ) : null}
+          </div>
         </div>
 
         <div className="flex items-center gap-2">

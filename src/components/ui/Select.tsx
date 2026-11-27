@@ -29,7 +29,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
           id={selectId}
           ref={ref}
           className={cn(
-            "h-9 w-full appearance-none rounded-lg border bg-(--surface-2) px-3 pr-9 text-[13px] text-(--text-primary) outline-none transition focus:border-(--accent-soft) focus:ring-2 focus:ring-(--accent-surface)",
+            "h-9 w-full cursor-pointer appearance-none rounded-lg border bg-(--surface-2) px-3 pr-9 text-[13px] text-(--text-primary) outline-none transition focus:border-(--accent) focus:ring-2 focus:ring-(--accent-soft)",
             className,
           )}
           {...props}

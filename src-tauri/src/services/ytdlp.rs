@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use anyhow::{anyhow, bail, Context};
 use regex::Regex;
@@ -20,6 +20,9 @@ const YTDLP_PROGRESS_EVENT: &str = "ytdlp-download-progress";
 /// Relative path from the resource directory to the bundled tools folder.
 const TOOLS_SUBDIR: &str = "resources/tools/yt-dlp";
 
+static PROGRESS_RE: OnceLock<Regex> = OnceLock::new();
+static PROGRESS_SIMPLE_RE: OnceLock<Regex> = OnceLock::new();
+
 /// Shared state to track active yt-dlp child processes for cancellation.
 #[derive(Default)]
 pub struct YtdlpState {
@@ -30,38 +33,72 @@ pub struct YtdlpState {
 // Path resolution
 // ---------------------------------------------------------------------------
 
-/// Resolve the full path to a bundled tool (e.g. `yt-dlp.exe`, `ffmpeg.exe`).
-///
-/// Resolution order:
-/// 1. Bundled: `<resource_dir>/resources/tools/yt-dlp/<tool_name>` (ships with the app)
-/// 2. Fallback: bare tool name (resolved via system PATH)
-fn resolve_tool_path(app_handle: &tauri::AppHandle, tool_name: &str) -> PathBuf {
-    if let Ok(resource_dir) = app_handle.path().resource_dir() {
-        let bundled = resource_dir.join(TOOLS_SUBDIR).join(tool_name);
-        if bundled.exists() {
-            return bundled;
+/// Resolve candidate tool directories in priority order:
+/// 1. `<resource_dir>/resources/tools/yt-dlp`
+/// 2. `<exe_dir>/resources/tools/yt-dlp` and `<exe_dir>`
+/// 3. `CARGO_MANIFEST_DIR/resources/tools/yt-dlp` (dev builds only)
+fn candidate_tool_dirs_from(
+    resource_dir: Option<PathBuf>,
+    exe_dir: Option<PathBuf>,
+) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(res_dir) = resource_dir {
+        dirs.push(res_dir.join(TOOLS_SUBDIR));
+    }
+    if let Some(exe) = exe_dir {
+        dirs.push(exe.join(TOOLS_SUBDIR));
+        dirs.push(exe);
+    }
+    #[cfg(debug_assertions)]
+    {
+        dirs.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(TOOLS_SUBDIR));
+    }
+    dirs
+}
+
+fn resolve_tools_dirs(app_handle: &tauri::AppHandle) -> Vec<PathBuf> {
+    let resource_dir = app_handle.path().resource_dir().ok();
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|path| path.parent().map(PathBuf::from));
+    candidate_tool_dirs_from(resource_dir, exe_dir)
+}
+
+fn resolve_tool_in_dirs(dirs: &[PathBuf], tool_name: &str) -> PathBuf {
+    for dir in dirs {
+        let candidate = dir.join(tool_name);
+        if candidate.is_file() {
+            return candidate;
         }
     }
-
     // Fallback to PATH
     PathBuf::from(tool_name)
 }
 
+fn resolve_ffmpeg_dir_in_dirs(dirs: &[PathBuf], ffmpeg_name: &str) -> Option<PathBuf> {
+    for dir in dirs {
+        if dir.join(ffmpeg_name).is_file() {
+            return Some(dir.clone());
+        }
+    }
+    None
+}
+
+/// Resolve the full path to a bundled tool (e.g. `yt-dlp.exe`, `ffmpeg.exe`).
+fn resolve_tool_path(app_handle: &tauri::AppHandle, tool_name: &str) -> PathBuf {
+    let dirs = resolve_tools_dirs(app_handle);
+    resolve_tool_in_dirs(&dirs, tool_name)
+}
+
 /// Resolve the directory containing the bundled ffmpeg/ffprobe, if available.
 fn resolve_ffmpeg_dir(app_handle: &tauri::AppHandle) -> Option<PathBuf> {
-    let resource_dir = app_handle.path().resource_dir().ok()?;
-    let tools_dir = resource_dir.join(TOOLS_SUBDIR);
-    let ffmpeg_path = tools_dir.join(if cfg!(target_os = "windows") {
+    let dirs = resolve_tools_dirs(app_handle);
+    let ffmpeg_name = if cfg!(target_os = "windows") {
         "ffmpeg.exe"
     } else {
         "ffmpeg"
-    });
-
-    if ffmpeg_path.exists() {
-        Some(tools_dir)
-    } else {
-        None
-    }
+    };
+    resolve_ffmpeg_dir_in_dirs(&dirs, ffmpeg_name)
 }
 
 // ---------------------------------------------------------------------------
@@ -132,12 +169,12 @@ pub async fn fetch_ytdlp_info_payload(
     let mut cmd = TokioCommand::new(&ytdlp_path);
     cmd.args(["-J", "--no-playlist", "--no-warnings"]);
 
-    // Point yt-dlp to the bundled ffmpeg if available
     if let Some(ffmpeg_dir) = resolve_ffmpeg_dir(app_handle) {
         cmd.arg("--ffmpeg-location");
         cmd.arg(ffmpeg_dir);
     }
 
+    cmd.arg("--");
     cmd.arg(&url);
 
     #[cfg(target_os = "windows")]
@@ -240,6 +277,7 @@ pub async fn start_ytdlp_download_payload(
 ) -> anyhow::Result<YtdlpDownloadResult> {
     validate_url(&options.url)?;
     validate_output_folder(&options.output_folder)?;
+    validate_download_options(&options)?;
 
     let download_id = options.download_id.clone();
     let app_handle = window.app_handle().clone();
@@ -288,73 +326,43 @@ pub async fn start_ytdlp_download_payload(
         downloads.insert(download_id.clone(), child);
     }
 
-    let progress_regex = Regex::new(
-        r"\[download\]\s+(\d+\.?\d*)%\s+of\s+~?\s*(\S+)\s+at\s+(\S+)\s+ETA\s+(\S+)",
-    )
-    .unwrap();
+    let progress_regex: &'static Regex = PROGRESS_RE.get_or_init(|| {
+        Regex::new(r"\[download\]\s+(\d+\.?\d*)%\s+of\s+~?\s*(\S+)\s+at\s+(\S+)\s+ETA\s+(\S+)")
+            .expect("PROGRESS_RE pattern is valid")
+    });
 
-    let progress_simple_regex =
-        Regex::new(r"\[download\]\s+(\d+\.?\d*)%\s+of\s+~?\s*(\S+)").unwrap();
+    let progress_simple_regex: &'static Regex = PROGRESS_SIMPLE_RE.get_or_init(|| {
+        Regex::new(r"\[download\]\s+(\d+\.?\d*)%\s+of\s+~?\s*(\S+)")
+            .expect("PROGRESS_SIMPLE_RE pattern is valid")
+    });
+
+    let expected_streams = if options.download_type == "audio" { 1 } else { 2 };
 
     // Read stdout for progress
     let dl_id_stdout = download_id.clone();
     let ah_stdout = app_handle.clone();
     let wl_stdout = window_label.clone();
-    let progress_regex_clone = progress_regex.clone();
-    let progress_simple_clone = progress_simple_regex.clone();
 
     let stdout_task = tokio::spawn(async move {
         if let Some(stdout) = child_stdout {
+            let mut tracker = DownloadProgressTracker::new(expected_streams);
             let reader = BufReader::new(stdout);
             let mut lines = reader.lines();
 
             while let Ok(Some(line)) = lines.next_line().await {
-                if let Some(caps) = progress_regex_clone.captures(&line) {
-                    let percent: f64 = caps[1].parse().unwrap_or(0.0);
-                    let total = Some(caps[2].to_string());
-                    let speed = Some(caps[3].to_string());
-                    let eta = Some(caps[4].to_string());
-
+                if let Some(parsed) = tracker.process_line(&line, progress_regex, progress_simple_regex) {
+                    let message = parsed.message.as_deref().unwrap_or(&line);
                     let _ = emit_ytdlp_progress(
                         &ah_stdout,
                         &wl_stdout,
                         &dl_id_stdout,
                         "downloading",
-                        percent,
-                        speed.as_deref(),
-                        eta.as_deref(),
+                        parsed.percent,
+                        parsed.speed.as_deref(),
+                        parsed.eta.as_deref(),
                         None,
-                        total.as_deref(),
-                        &line,
-                    );
-                } else if let Some(caps) = progress_simple_clone.captures(&line) {
-                    let percent: f64 = caps[1].parse().unwrap_or(0.0);
-                    let total = Some(caps[2].to_string());
-
-                    let _ = emit_ytdlp_progress(
-                        &ah_stdout,
-                        &wl_stdout,
-                        &dl_id_stdout,
-                        "downloading",
-                        percent,
-                        None,
-                        None,
-                        None,
-                        total.as_deref(),
-                        &line,
-                    );
-                } else if !line.trim().is_empty() {
-                    let _ = emit_ytdlp_progress(
-                        &ah_stdout,
-                        &wl_stdout,
-                        &dl_id_stdout,
-                        "downloading",
-                        -1.0,
-                        None,
-                        None,
-                        None,
-                        None,
-                        &line,
+                        parsed.total.as_deref(),
+                        message,
                     );
                 }
             }
@@ -530,15 +538,20 @@ pub async fn update_ytdlp_payload(
     let combined = format!("{stdout}\n{stderr}").trim().to_string();
 
     if !output.status.success() {
+        let lower = combined.to_ascii_lowercase();
+        let message = if lower.contains("access is denied") || lower.contains("permission denied") {
+            "Cannot self-update bundled yt-dlp inside a protected installation folder. Update the app or run with write permissions.".into()
+        } else if combined.is_empty() {
+            "yt-dlp update failed.".into()
+        } else {
+            combined
+        };
+
         return Ok(YtdlpUpdateResult {
             success: false,
             old_version: old_version.clone(),
             new_version: old_version,
-            message: if combined.is_empty() {
-                "yt-dlp update failed.".into()
-            } else {
-                combined
-            },
+            message,
         });
     }
 
@@ -640,10 +653,48 @@ fn build_download_args(
         }
     }
 
-    // URL must be the last argument
+    // URL must be the last argument after `--`
+    args.push("--".into());
     args.push(options.url.clone());
 
     args
+}
+
+/// Validate filename template, quality, and container options against unsafe inputs.
+fn validate_download_options(options: &YtdlpDownloadOptions) -> anyhow::Result<()> {
+    let template = options.filename_template.trim();
+    if template.is_empty() {
+        bail!("Filename template cannot be empty.");
+    }
+    if template.starts_with('-')
+        || template.contains("..")
+        || template.contains('/')
+        || template.contains('\\')
+        || template.contains('\0')
+    {
+        bail!("Filename template contains invalid path characters.");
+    }
+
+    if let Some(ref quality) = options.video_quality {
+        let q = quality.trim();
+        if q != "best" && (q.is_empty() || !q.chars().all(|c| c.is_ascii_digit())) {
+            bail!("Invalid video quality selector: {q}");
+        }
+    }
+
+    if let Some(ref vfmt) = options.video_format {
+        if !matches!(vfmt.as_str(), "mp4" | "mkv" | "webm") {
+            bail!("Unsupported video format: {vfmt}");
+        }
+    }
+
+    if let Some(ref afmt) = options.audio_format {
+        if !matches!(afmt.as_str(), "mp3" | "m4a" | "opus" | "flac" | "wav" | "aac") {
+            bail!("Unsupported audio format: {afmt}");
+        }
+    }
+
+    Ok(())
 }
 
 /// Build the -f format selector based on quality and container preferences.
@@ -736,4 +787,271 @@ fn emit_ytdlp_progress(
         .map_err(|error| anyhow!("Failed to emit ytdlp progress event: {error}"))?;
 
     Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Multi-stream progress tracking
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, PartialEq)]
+struct ParsedProgressLine {
+    percent: f64,
+    speed: Option<String>,
+    eta: Option<String>,
+    total: Option<String>,
+    message: Option<String>,
+}
+
+struct DownloadProgressTracker {
+    expected_streams: usize,
+    current_stream: usize,
+    max_percent: f64,
+    in_postprocess: bool,
+}
+
+impl DownloadProgressTracker {
+    fn new(expected_streams: usize) -> Self {
+        Self {
+            expected_streams: expected_streams.max(1),
+            current_stream: 0,
+            max_percent: 0.0,
+            in_postprocess: false,
+        }
+    }
+
+    fn map_stream_percent(&mut self, raw_percent: f64) -> f64 {
+        if self.in_postprocess {
+            return self.max_percent;
+        }
+        let clamped = raw_percent.clamp(0.0, 100.0);
+        if self.current_stream == 0 {
+            self.current_stream = 1;
+        }
+        let mapped = if self.expected_streams <= 1 {
+            clamped * 0.90
+        } else {
+            let slice = 90.0 / (self.expected_streams as f64);
+            let stream_idx = (self.current_stream - 1).min(self.expected_streams - 1);
+            (stream_idx as f64) * slice + (clamped / 100.0) * slice
+        };
+        self.max_percent = self.max_percent.max(mapped).min(95.0);
+        self.max_percent
+    }
+
+    fn process_line(
+        &mut self,
+        line: &str,
+        full_re: &Regex,
+        simple_re: &Regex,
+    ) -> Option<ParsedProgressLine> {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            return None;
+        }
+
+        if trimmed.starts_with("[download] Destination:") {
+            self.current_stream += 1;
+            let label = if self.expected_streams > 1 {
+                let stream_num = self.current_stream.min(self.expected_streams);
+                format!(
+                    "Downloading stream {stream_num}/{}...",
+                    self.expected_streams
+                )
+            } else {
+                "Downloading media...".to_string()
+            };
+            return Some(ParsedProgressLine {
+                percent: self.max_percent,
+                speed: None,
+                eta: None,
+                total: None,
+                message: Some(label),
+            });
+        }
+
+        if trimmed.starts_with("[Merger]")
+            || trimmed.starts_with("[VideoRemuxer]")
+            || trimmed.starts_with("[Fixup")
+        {
+            self.in_postprocess = true;
+            self.max_percent = self.max_percent.max(95.0);
+            return Some(ParsedProgressLine {
+                percent: self.max_percent,
+                speed: None,
+                eta: None,
+                total: None,
+                message: Some("Merging video and audio with ffmpeg...".to_string()),
+            });
+        }
+
+        if trimmed.starts_with("[ExtractAudio]")
+            || trimmed.starts_with("[VideoConvertor]")
+            || trimmed.starts_with("[ffmpeg]")
+        {
+            self.in_postprocess = true;
+            self.max_percent = self.max_percent.max(95.0);
+            return Some(ParsedProgressLine {
+                percent: self.max_percent,
+                speed: None,
+                eta: None,
+                total: None,
+                message: Some("Converting media with ffmpeg...".to_string()),
+            });
+        }
+
+        if let Some(caps) = full_re.captures(line) {
+            let raw_percent: f64 = caps[1].parse().unwrap_or(0.0);
+            let percent = self.map_stream_percent(raw_percent);
+            return Some(ParsedProgressLine {
+                percent,
+                total: Some(caps[2].to_string()),
+                speed: Some(caps[3].to_string()),
+                eta: Some(caps[4].to_string()),
+                message: None,
+            });
+        }
+
+        if let Some(caps) = simple_re.captures(line) {
+            let raw_percent: f64 = caps[1].parse().unwrap_or(0.0);
+            let percent = self.map_stream_percent(raw_percent);
+            return Some(ParsedProgressLine {
+                percent,
+                total: Some(caps[2].to_string()),
+                speed: None,
+                eta: None,
+                message: None,
+            });
+        }
+
+        Some(ParsedProgressLine {
+            percent: -1.0,
+            speed: None,
+            eta: None,
+            total: None,
+            message: None,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use uuid::Uuid;
+
+    fn progress_regexes() -> (Regex, Regex) {
+        let full = Regex::new(
+            r"\[download\]\s+(\d+\.?\d*)%\s+of\s+~?\s*(\S+)\s+at\s+(\S+)\s+ETA\s+(\S+)",
+        )
+        .expect("full regex valid");
+        let simple = Regex::new(r"\[download\]\s+(\d+\.?\d*)%\s+of\s+~?\s*(\S+)")
+            .expect("simple regex valid");
+        (full, simple)
+    }
+
+    #[test]
+    fn candidate_tool_dirs_prioritizes_resource_then_exe_then_dev() {
+        let res_dir = PathBuf::from("C:/res");
+        let exe_dir = PathBuf::from("C:/exe");
+        let dirs = candidate_tool_dirs_from(Some(res_dir.clone()), Some(exe_dir.clone()));
+
+        assert_eq!(dirs[0], res_dir.join(TOOLS_SUBDIR));
+        assert_eq!(dirs[1], exe_dir.join(TOOLS_SUBDIR));
+        assert_eq!(dirs[2], exe_dir);
+        #[cfg(debug_assertions)]
+        assert_eq!(
+            dirs[3],
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(TOOLS_SUBDIR)
+        );
+    }
+
+    #[test]
+    fn resolve_tool_and_ffmpeg_checks_is_file_across_candidates() {
+        let root = std::env::temp_dir().join(format!("forion-ytdlp-res-{}", Uuid::new_v4()));
+        let first_dir = root.join("empty");
+        let exe_dir = root.join("portable");
+        fs::create_dir_all(&first_dir).expect("first dir created");
+        fs::create_dir_all(&exe_dir).expect("exe dir created");
+
+        let ytdlp_file = exe_dir.join("yt-dlp.exe");
+        let ffmpeg_file = exe_dir.join("ffmpeg.exe");
+        fs::write(&ytdlp_file, b"stub").expect("yt-dlp stub written");
+        fs::write(&ffmpeg_file, b"stub").expect("ffmpeg stub written");
+
+        let dirs = vec![first_dir, exe_dir.clone()];
+        assert_eq!(resolve_tool_in_dirs(&dirs, "yt-dlp.exe"), ytdlp_file);
+        assert_eq!(
+            resolve_ffmpeg_dir_in_dirs(&dirs, "ffmpeg.exe"),
+            Some(exe_dir)
+        );
+        assert_eq!(
+            resolve_tool_in_dirs(&dirs, "missing-tool.exe"),
+            PathBuf::from("missing-tool.exe")
+        );
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn multi_stream_progress_is_monotonic_across_video_audio_and_merge() {
+        let (full_re, simple_re) = progress_regexes();
+        let mut tracker = DownloadProgressTracker::new(2);
+
+        let d1 = tracker
+            .process_line("[download] Destination: video.f137.mp4", &full_re, &simple_re)
+            .expect("destination emits");
+        assert_eq!(d1.percent, 0.0);
+        assert_eq!(d1.message.as_deref(), Some("Downloading stream 1/2..."));
+
+        let p1 = tracker
+            .process_line(
+                "[download]  50.0% of   10.00MiB at    2.00MiB/s ETA 00:02",
+                &full_re,
+                &simple_re,
+            )
+            .expect("stream 1 progress emits");
+        assert!((p1.percent - 22.5).abs() < 0.01);
+
+        let p1_done = tracker
+            .process_line("[download] 100% of   10.00MiB in 00:05", &full_re, &simple_re)
+            .expect("stream 1 completion emits");
+        assert!((p1_done.percent - 45.0).abs() < 0.01);
+
+        let d2 = tracker
+            .process_line("[download] Destination: audio.f140.m4a", &full_re, &simple_re)
+            .expect("second destination emits");
+        assert_eq!(d2.percent, p1_done.percent);
+        assert_eq!(d2.message.as_deref(), Some("Downloading stream 2/2..."));
+
+        let p2_start = tracker
+            .process_line(
+                "[download]   0.0% of    2.00MiB at    1.00MiB/s ETA 00:02",
+                &full_re,
+                &simple_re,
+            )
+            .expect("stream 2 start emits");
+        assert!(p2_start.percent >= p1_done.percent);
+
+        let p2_half = tracker
+            .process_line(
+                "[download]  50.0% of    2.00MiB at    1.00MiB/s ETA 00:01",
+                &full_re,
+                &simple_re,
+            )
+            .expect("stream 2 half emits");
+        assert!((p2_half.percent - 67.5).abs() < 0.01);
+
+        let merge = tracker
+            .process_line(
+                "[Merger] Merging formats into \"output.mp4\"",
+                &full_re,
+                &simple_re,
+            )
+            .expect("merger phase emits");
+        assert_eq!(merge.percent, 95.0);
+        assert_eq!(
+            merge.message.as_deref(),
+            Some("Merging video and audio with ffmpeg...")
+        );
+    }
 }

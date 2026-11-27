@@ -1,7 +1,7 @@
 import { CheckCircle2, ClipboardCopy, FileOutput, TriangleAlert } from "lucide-react";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Button } from "@/components/ui/Button";
-import { cn, truncateMiddle } from "@/lib/utils";
+import { truncateMiddle } from "@/lib/utils";
 import type { PdfOperationResult } from "./pdf-tools.types";
 import { getBaseName } from "./pdf-tools.utils";
 
@@ -97,12 +97,20 @@ function ResultPathCard({
               {truncateMiddle(title, 28, 18)}
             </div>
             <span
-              className={cn(
-            "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest",
+              style={
                 isSuccess
-                  ? "border border-emerald-400/18 bg-emerald-500/10 text-emerald-200"
-                  : "border border-amber-400/18 bg-amber-500/10 text-amber-200",
-              )}
+                  ? {
+                      backgroundColor: "var(--status-ok-bg)",
+                      borderColor: "var(--status-ok-border)",
+                      color: "var(--status-ok-text)",
+                    }
+                  : {
+                      backgroundColor: "var(--status-warn-bg)",
+                      borderColor: "var(--status-warn-border)",
+                      color: "var(--status-warn-text)",
+                    }
+              }
+              className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider"
             >
               {isSuccess ? <CheckCircle2 className="size-3.5" /> : <TriangleAlert className="size-3.5" />}
               {isSuccess ? "Ready" : "Review"}
@@ -110,7 +118,7 @@ function ResultPathCard({
           </div>
 
           <div className="mt-2">
-            <div className="text-[11px] uppercase tracking-widest text-(--text-muted)">Path</div>
+            <div className="text-[11px] font-medium text-(--text-muted)">Path</div>
             <div className="mt-1 break-all font-mono text-[12px] leading-5 text-(--text-primary)">{description}</div>
           </div>
         </div>

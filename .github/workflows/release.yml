@@ -98,7 +98,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: v__VERSION__
-          releaseName: "Orion Utility Suite v__VERSION__"
+          releaseName: "Forion Utility Suite v__VERSION__"
           releaseBody: |
             ### Update Details v__VERSION__
             * (Tambahkan detail fitur baru atau perubahan di sini...)
@@ -111,12 +111,12 @@ jobs:
         shell: pwsh
         run: |
           $version = (Get-Content ./package.json | ConvertFrom-Json).version
-          $zipName = "orion-utility-suite_${version}_x64_portable.zip"
+          $zipName = "forion-utility-suite_${version}_x64_portable.zip"
           
           # Create temporary folder for portable zip package
           New-Item -ItemType Directory -Force -Path "./temp_portable/resources/pdfium/windows-x64"
           New-Item -ItemType Directory -Force -Path "./temp_portable/resources/tools/yt-dlp"
-          Copy-Item "src-tauri/target/release/orion-utility-suite.exe" -Destination "./temp_portable/orion-utility-suite.exe"
+          Copy-Item "src-tauri/target/release/forion-utility-suite.exe" -Destination "./temp_portable/forion-utility-suite.exe"
           Copy-Item "src-tauri/resources/pdfium/windows-x64/pdfium.dll" -Destination "./temp_portable/resources/pdfium/windows-x64/pdfium.dll"
           Copy-Item "src-tauri/resources/tools/yt-dlp/yt-dlp.exe" -Destination "./temp_portable/resources/tools/yt-dlp/yt-dlp.exe"
           Copy-Item "src-tauri/resources/tools/yt-dlp/ffmpeg.exe" -Destination "./temp_portable/resources/tools/yt-dlp/ffmpeg.exe"

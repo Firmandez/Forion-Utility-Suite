@@ -137,59 +137,69 @@ export function usePdfTools(bootstrap: AppBootstrapState, defaultOutputFolder?: 
     if (isPdfOperationSingleFile(operation) && validPaths.length > 1) {
       notify.info(
         "Queue trimmed",
-        "This operation only keeps one source file, so Orion kept the first valid file.",
+        "This operation only keeps one source file, so Forion kept the first valid file.",
       );
     }
   });
 
   const pickFiles = useEffectEvent(async () => {
     if (!isDesktopRuntime) {
-      notify.error("Open the desktop app", "File selection is available when Orion is opened as a desktop app.");
+      notify.error("Open the desktop app", "File selection is available when Forion is opened as a desktop app.");
       return;
     }
 
-    const selection = await open({
-      title: `Choose files for ${getOperationLabel(state.operation)}`,
-      multiple: !isPdfOperationSingleFile(state.operation),
-      directory: false,
-      filters: [
-        {
-          name: state.operation === "image-to-pdf" ? "Supported images" : "PDF documents",
-          extensions: getAcceptedExtensions(state.operation),
-        },
-      ],
-    });
+    try {
+      const selection = await open({
+        title: `Choose files for ${getOperationLabel(state.operation)}`,
+        multiple: !isPdfOperationSingleFile(state.operation),
+        directory: false,
+        filters: [
+          {
+            name: state.operation === "image-to-pdf" ? "Supported images" : "PDF documents",
+            extensions: getAcceptedExtensions(state.operation),
+          },
+        ],
+      });
 
-    if (Array.isArray(selection) && selection.length > 0) {
-      appendPaths(selection, "picker");
-      return;
-    }
+      if (Array.isArray(selection) && selection.length > 0) {
+        appendPaths(selection, "picker");
+        return;
+      }
 
-    if (typeof selection === "string") {
-      appendPaths([selection], "picker");
+      if (typeof selection === "string") {
+        appendPaths([selection], "picker");
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not open file picker.";
+      notify.error("File selection failed", message);
     }
   });
 
   const pickOutputFolder = useEffectEvent(async () => {
     if (!isDesktopRuntime) {
-      notify.error("Open the desktop app", "Folder selection is available when Orion is opened as a desktop app.");
+      notify.error("Open the desktop app", "Folder selection is available when Forion is opened as a desktop app.");
       return;
     }
 
-    const selection = await open({
-      title: "Choose output folder",
-      multiple: false,
-      directory: true,
-    });
-
-    if (typeof selection === "string") {
-      startTransition(() => {
-        setState((current) => ({
-          ...resetForEdit(current, current.files),
-          outputFolderPath: selection,
-        }));
+    try {
+      const selection = await open({
+        title: "Choose output folder",
+        multiple: false,
+        directory: true,
       });
-      notify.success("Output folder selected", "The PDF result destination folder has been updated.");
+
+      if (typeof selection === "string") {
+        startTransition(() => {
+          setState((current) => ({
+            ...resetForEdit(current, current.files),
+            outputFolderPath: selection,
+          }));
+        });
+        notify.success("Output folder selected", "The PDF result destination folder has been updated.");
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not open folder picker.";
+      notify.error("Folder selection failed", message);
     }
   });
 
@@ -283,7 +293,7 @@ export function usePdfTools(bootstrap: AppBootstrapState, defaultOutputFolder?: 
 
   const runOperation = useEffectEvent(async () => {
     if (!isDesktopRuntime) {
-      notify.error("Open the desktop app", "PDF operations are available when Orion is opened as a desktop app.");
+      notify.error("Open the desktop app", "PDF operations are available when Forion is opened as a desktop app.");
       return;
     }
 

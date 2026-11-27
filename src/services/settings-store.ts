@@ -29,55 +29,19 @@ export const settingsStoreFileName = STORE_FILE_NAME;
 
 export const accentPalettes: AccentPalette[] = [
   {
-    id: "cyan",
-    label: "Ion Cyan",
-    description: "Fresh, bright, and easy to read.",
-    accent: "#4dd8f6",
-    accentStrong: "#18b8da",
-    accentSoft: "rgba(77, 216, 246, 0.34)",
-    accentSurface: "rgba(77, 216, 246, 0.14)",
-  },
-  {
-    id: "emerald",
-    label: "Circuit Emerald",
-    description: "A calm green for a productive interface.",
-    accent: "#34d399",
-    accentStrong: "#10b981",
-    accentSoft: "rgba(52, 211, 153, 0.34)",
-    accentSurface: "rgba(52, 211, 153, 0.14)",
-  },
-  {
-    id: "amber",
-    label: "Signal Amber",
-    description: "Warm and clear for important highlights.",
-    accent: "#fbbf24",
-    accentStrong: "#f59e0b",
-    accentSoft: "rgba(251, 191, 36, 0.34)",
-    accentSurface: "rgba(251, 191, 36, 0.14)",
-  },
-  {
-    id: "violet",
-    label: "Pulse Violet",
-    description: "More expressive while staying tidy for daily use.",
-    accent: "#a78bfa",
-    accentStrong: "#8b5cf6",
-    accentSoft: "rgba(167, 139, 250, 0.34)",
-    accentSurface: "rgba(167, 139, 250, 0.14)",
-  },
-  {
-    id: "rose",
-    label: "Radar Rose",
-    description: "High contrast for a bolder look.",
-    accent: "#fb7185",
-    accentStrong: "#f43f5e",
-    accentSoft: "rgba(251, 113, 133, 0.34)",
-    accentSurface: "rgba(251, 113, 133, 0.14)",
+    id: "forion",
+    label: "Forion Standard",
+    description: "Deep forest canvas with sage primary and natural green focus accents.",
+    accent: "#c3dba0",
+    accentStrong: "#4aba6e",
+    accentSoft: "rgba(74, 186, 110, 0.45)",
+    accentSurface: "rgba(195, 219, 160, 0.12)",
   },
 ];
 
 export const defaultAppSettings: AppSettings = {
   themeMode: "system",
-  accentColor: "cyan",
+  accentColor: "forion",
   defaultOutputFolder: "",
   windowPreferences: {
     rememberWindowState: true,
@@ -170,7 +134,7 @@ export async function loadSettings(): Promise<SettingsLoadResult> {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Settings store could not be read.";
 
-    console.warn("Orion settings fallback activated:", message);
+    console.warn("Forion settings fallback activated:", message);
 
     try {
       const recoveredStore = await getStore(true);
@@ -179,14 +143,14 @@ export async function loadSettings(): Promise<SettingsLoadResult> {
         await writeSettings(recoveredStore, defaultAppSettings);
       }
     } catch (recoveryError) {
-      console.warn("Orion settings recovery failed:", recoveryError);
+      console.warn("Forion settings recovery failed:", recoveryError);
     }
 
     cachedSettings = defaultAppSettings;
 
     return {
       settings: cachedSettings,
-      errorMessage: "Settings could not be read. Orion restored the defaults and rebuilt the settings file.",
+      errorMessage: "Settings could not be read. Forion restored the defaults and rebuilt the settings file.",
     };
   }
 }

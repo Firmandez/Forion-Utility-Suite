@@ -7,7 +7,7 @@ try {
   const version = packageJson.version;
   const tagName = `v${version}`;
 
-  console.log(`\x1b[36m[Orion Git Tag Manager]\x1b[0m`);
+  console.log(`\x1b[36m[Forion Git Tag Manager]\x1b[0m`);
   console.log(`Versi di package.json : \x1b[35m${version}\x1b[0m`);
   console.log(`Target Tag Git        : \x1b[35m${tagName}\x1b[0m\n`);
 

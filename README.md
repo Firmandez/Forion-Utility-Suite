@@ -1,8 +1,4 @@
-<p align="center">
-  <img src="https://github.com/user-attachments/assets/c56cc908-01bb-44b7-b8df-ab2bbbbcfcc6" alt="Orion Utility Suite Logo" width="128" height="128" />
-</p>
-
-<h1 align="center">Orion Utility Suite</h1>
+<h1 align="center">Forion Utility Suite</h1>
 
 <p align="center">
   <a href="#-english">🇺🇸 English</a> | <a href="#-bahasa-indonesia">🇮🇩 Bahasa Indonesia</a>
@@ -12,9 +8,9 @@
 
 ## 🇺🇸 English
 
-Orion Utility Suite is a cross-platform, offline-first desktop utility app for Windows, Linux, and macOS. The app uses React, TypeScript, Tauri v2, and Rust so core workflows can run locally without Node.js/Express, PHP/Laravel, or cloud API dependencies at runtime.
+Forion Utility Suite is a cross-platform, offline-first desktop utility app for Windows, Linux, and macOS. The app uses React, TypeScript, Tauri v2, and Rust so core workflows can run locally without Node.js/Express, PHP/Laravel, or cloud API dependencies at runtime.
 
-Current project version: **0.4.9**.
+Current project version: **0.8.0**.
 
 ### 🚀 Active Modules & Features
 
@@ -136,7 +132,7 @@ npm run tauri -- build
 
 The Tauri build compiles the frontend first, then compiles the Rust app and packages the platform bundle. On Windows, `src-tauri/tauri.windows.conf.json` limits bundle output to **NSIS** installers, so MSI is intentionally skipped.
 
-The custom wrapper `scripts/run-tauri-build.mjs` runs the local Tauri CLI from `node_modules`, clears old bundled outputs for installer builds, and on Windows redirects temporary build files to `.orion-build-temp` in the project root.
+The custom wrapper `scripts/run-tauri-build.mjs` runs the local Tauri CLI from `node_modules`, clears old bundled outputs for installer builds, and on Windows redirects temporary build files to `.forion-build-temp` in the project root.
 
 ---
 
@@ -165,7 +161,7 @@ npm run tauri:portable
 Main executable output:
 
 ```text
-src-tauri/target/release/orion-utility-suite.exe
+src-tauri/target/release/forion-utility-suite.exe
 ```
 
 For a portable ZIP, keep the PDFium resource layout with the executable. PDF-to-image needs the Windows library at one of the runtime lookup paths, such as:
@@ -187,7 +183,7 @@ The Tauri updater is currently enabled in `src-tauri/tauri.conf.json` with:
 - `createUpdaterArtifacts: true`
 - `tauri-plugin-updater`
 - `tauri-plugin-process` for relaunching after install
-- Update endpoint: `https://raw.githubusercontent.com/Firmandez/Orion-Utility-Suite/main/updater/update.json`
+- Update endpoint: `https://raw.githubusercontent.com/Firmandez/Forion-Utility-Suite/main/updater/update.json`
 - Frontend check/update flow in `src/features/settings/SettingsWorkspace.tsx`
 - Permissions in `src-tauri/capabilities/default.json`
 
@@ -233,7 +229,7 @@ The platform-specific Tauri config files include the matching PDFium resources d
 - `src-tauri/tauri.linux.conf.json`
 - `src-tauri/tauri.macos.conf.json`
 
-Keep these files intact when building or distributing Orion. The app first looks for bundled PDFium resources, then falls back to a system PDFium installation if one is available.
+Keep these files intact when building or distributing Forion. The app first looks for bundled PDFium resources, then falls back to a system PDFium installation if one is available.
 
 ---
 
@@ -257,9 +253,9 @@ Keep these files intact when building or distributing Orion. The app first looks
 
 ## 🇮🇩 Bahasa Indonesia
 
-Orion Utility Suite adalah aplikasi desktop *cross-platform* dan *offline-first* untuk Windows, Linux, dan macOS. Aplikasi ini menggunakan React, TypeScript, Tauri v2, dan Rust agar alur kerja utama berjalan lokal tanpa dependensi runtime ke Node.js/Express, PHP/Laravel, atau API cloud.
+Forion Utility Suite adalah aplikasi desktop *cross-platform* dan *offline-first* untuk Windows, Linux, dan macOS. Aplikasi ini menggunakan React, TypeScript, Tauri v2, dan Rust agar alur kerja utama berjalan lokal tanpa dependensi runtime ke Node.js/Express, PHP/Laravel, atau API cloud.
 
-Versi proyek saat ini: **0.4.9**.
+Versi proyek saat ini: **0.8.0**.
 
 ### 🚀 Modul & Fitur Aktif
 
@@ -381,7 +377,7 @@ npm run tauri -- build
 
 Build Tauri akan mengompilasi frontend terlebih dahulu, lalu mengompilasi aplikasi Rust dan membuat paket sesuai platform. Di Windows, `src-tauri/tauri.windows.conf.json` membatasi output bundle ke **NSIS**, sehingga MSI sengaja dilewati.
 
-Wrapper khusus `scripts/run-tauri-build.mjs` menjalankan Tauri CLI lokal dari `node_modules`, membersihkan output bundle lama untuk build installer, dan di Windows mengarahkan file sementara build ke `.orion-build-temp` di root proyek.
+Wrapper khusus `scripts/run-tauri-build.mjs` menjalankan Tauri CLI lokal dari `node_modules`, membersihkan output bundle lama untuk build installer, dan di Windows mengarahkan file sementara build ke `.forion-build-temp` di root proyek.
 
 ---
 
@@ -410,7 +406,7 @@ npm run tauri:portable
 Output executable utama:
 
 ```text
-src-tauri/target/release/orion-utility-suite.exe
+src-tauri/target/release/forion-utility-suite.exe
 ```
 
 Untuk ZIP portable, pertahankan layout resource PDFium bersama executable. Fitur PDF-to-image memerlukan library Windows pada salah satu path runtime, misalnya:
@@ -432,7 +428,7 @@ Updater Tauri saat ini aktif di `src-tauri/tauri.conf.json` dengan:
 - `createUpdaterArtifacts: true`
 - `tauri-plugin-updater`
 - `tauri-plugin-process` untuk relaunch setelah install
-- Endpoint update: `https://raw.githubusercontent.com/Firmandez/Orion-Utility-Suite/main/updater/update.json`
+- Endpoint update: `https://raw.githubusercontent.com/Firmandez/Forion-Utility-Suite/main/updater/update.json`
 - Alur check/update frontend di `src/features/settings/SettingsWorkspace.tsx`
 - Permission di `src-tauri/capabilities/default.json`
 
@@ -478,7 +474,7 @@ File konfigurasi Tauri per platform memasukkan resource PDFium yang sesuai saat 
 - `src-tauri/tauri.linux.conf.json`
 - `src-tauri/tauri.macos.conf.json`
 
-Jangan hapus file-file ini saat build atau distribusi Orion. Aplikasi akan mencari PDFium yang dibundel terlebih dahulu, lalu fallback ke instalasi PDFium sistem jika tersedia.
+Jangan hapus file-file ini saat build atau distribusi Forion. Aplikasi akan mencari PDFium yang dibundel terlebih dahulu, lalu fallback ke instalasi PDFium sistem jika tersedia.
 
 ---
 

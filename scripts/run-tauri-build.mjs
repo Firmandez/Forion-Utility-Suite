@@ -13,7 +13,7 @@ if (tauriArgs.length === 0) {
 const env = { ...process.env };
 
 if (process.platform === "win32") {
-  const tempDir = path.join(rootDir, ".orion-build-temp");
+  const tempDir = path.join(rootDir, ".forion-build-temp");
   await mkdir(tempDir, { recursive: true });
   env.TEMP = tempDir;
   env.TMP = tempDir;

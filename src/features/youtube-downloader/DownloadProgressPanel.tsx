@@ -49,7 +49,7 @@ export function DownloadProgressPanel({
         {logLines.length > 0 && (
           <div
             ref={logRef}
-            className="max-h-36 overflow-y-auto rounded-lg border bg-black/20 p-2 font-mono text-[11px] leading-4 text-(--text-muted)"
+            className="max-h-36 overflow-y-auto rounded-lg border bg-(--surface-inset) p-2 font-mono text-[11px] leading-4 text-(--text-muted)"
           >
             {logLines.map((line, i) => (
               <div key={i} className="whitespace-pre-wrap break-all">

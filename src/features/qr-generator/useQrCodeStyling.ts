@@ -74,29 +74,27 @@ export function useQrCodeStyling({
       return;
     }
 
-    container.replaceChildren();
-
-    const qrCode = new QRCodeStyling({
-      type: "svg",
+    const buildOptions = () => ({
+      type: "svg" as const,
       width: size,
       height: size,
       margin: 14,
       data,
       image: logoUrl ?? undefined,
       qrOptions: {
-        mode: "Byte",
+        mode: "Byte" as const,
         errorCorrectionLevel: effectiveCorrectionLevel,
       },
       dotsOptions: {
-        type: "rounded",
+        type: "rounded" as const,
         color: foregroundColor,
       },
       cornersSquareOptions: {
-        type: "extra-rounded",
+        type: "extra-rounded" as const,
         color: foregroundColor,
       },
       cornersDotOptions: {
-        type: "dot",
+        type: "dot" as const,
         color: foregroundColor,
       },
       backgroundOptions: {
@@ -111,13 +109,30 @@ export function useQrCodeStyling({
       },
     });
 
-    qrCode.append(container);
-    qrCodeRef.current = qrCode;
+    if (!qrCodeRef.current) {
+      container.replaceChildren();
+      const qrCode = new QRCodeStyling(buildOptions());
+      qrCode.append(container);
+      qrCodeRef.current = qrCode;
+      return;
+    }
+
+    const timerId = window.setTimeout(() => {
+      qrCodeRef.current?.update(buildOptions());
+    }, 120);
 
     return () => {
-      container.replaceChildren();
+      window.clearTimeout(timerId);
     };
   }, [backgroundColor, data, effectiveCorrectionLevel, foregroundColor, logoSizePercent, logoUrl, size]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    return () => {
+      qrCodeRef.current = null;
+      container?.replaceChildren();
+    };
+  }, []);
 
   const exportQr = useEffectEvent(async (extension: Extract<FileExtension, "png" | "svg">, fileStem: string) => {
     const qrCode = qrCodeRef.current;

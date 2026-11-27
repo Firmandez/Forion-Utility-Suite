@@ -1,5 +1,10 @@
 import { startTransition, useEffect, useState } from "react";
-import { getLocalIp, getSystemInfo } from "@/lib/tauri";
+import {
+  getCachedLocalIp,
+  getCachedLocalIpSnapshot,
+  getCachedSystemInfo,
+  getCachedSystemInfoSnapshot,
+} from "@/services/system-cache";
 import type {
   AppBootstrapState,
   DashboardSystemState,
@@ -24,16 +29,25 @@ function normalizeError(error: unknown) {
 }
 
 export function useDashboardSystemInfo(bootstrap: AppBootstrapState) {
-  const [state, setState] = useState<DashboardSystemState>({ status: "loading" });
+  const cachedSys = getCachedSystemInfoSnapshot();
+  const cachedIp = getCachedLocalIpSnapshot();
+  const [state, setState] = useState<DashboardSystemState>(() =>
+    cachedSys && cachedIp
+      ? { status: "ready", systemInfo: cachedSys, localIp: cachedIp }
+      : { status: "loading" },
+  );
 
-  async function loadSystemInfo() {
-    startTransition(() => {
-      setState((current) => ({
-        ...current,
-        status: "loading",
-        errorMessage: undefined,
-      }));
-    });
+  async function loadSystemInfo(forceRefresh = false) {
+    const hasWarmCache = !forceRefresh && Boolean(getCachedSystemInfoSnapshot() && getCachedLocalIpSnapshot());
+    if (!hasWarmCache) {
+      startTransition(() => {
+        setState((current) => ({
+          ...current,
+          status: "loading",
+          errorMessage: undefined,
+        }));
+      });
+    }
 
     if (bootstrap.status !== "ready") {
       return;
@@ -44,15 +58,15 @@ export function useDashboardSystemInfo(bootstrap: AppBootstrapState) {
         setState({
           status: "error",
           systemInfo: buildPreviewSystemInfo(bootstrap),
-          errorMessage: "Full device information is available when Orion is opened as a desktop app.",
+          errorMessage: "Full device information is available when Forion is opened as a desktop app.",
         });
       });
       return;
     }
 
     const [systemInfoResult, localIpResult] = await Promise.allSettled([
-      getSystemInfo(),
-      getLocalIp(),
+      getCachedSystemInfo(forceRefresh),
+      getCachedLocalIp(forceRefresh),
     ]);
 
     const errors: string[] = [];
@@ -93,7 +107,7 @@ export function useDashboardSystemInfo(bootstrap: AppBootstrapState) {
   return {
     ...state,
     reload: () => {
-      void loadSystemInfo();
+      void loadSystemInfo(true);
     },
   };
 }

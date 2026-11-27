@@ -21,10 +21,10 @@ export function ResultCard({ title, description, rows, footer, className }: Resu
         {rows.map((row) => (
           <div
             key={`${row.label}-${row.value}`}
-            className="flex flex-col gap-1 rounded-lg border bg-black/10 px-2.5 py-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
+            className="flex flex-col gap-1 rounded-lg border bg-(--surface-inset) px-2.5 py-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
           >
-            <div className="shrink-0 text-[11px] uppercase tracking-[0.08em] text-(--text-muted)">{row.label}</div>
-            <div className={cn("min-w-0 wrap-break-words text-sm text-(--text-primary) sm:text-right", row.mono && "font-mono text-[13px]")}>{row.value}</div>
+            <div className="shrink-0 text-[11px] font-medium text-(--text-muted)">{row.label}</div>
+            <div className={cn("min-w-0 wrap-break-words text-sm text-(--text-primary) sm:text-right", row.mono && "font-mono text-[13px] tabular-nums")}>{row.value}</div>
           </div>
         ))}
       </div>

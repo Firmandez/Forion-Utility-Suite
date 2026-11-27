@@ -117,11 +117,7 @@ fn parse_netsh_wlan_networks(output: &str) -> Vec<WifiNetwork> {
                         bssid.signal = sig_str.parse().unwrap_or(0);
                     } else if key == "channel" {
                         bssid.channel = val.parse().unwrap_or(0);
-                        bssid.frequency = if bssid.channel >= 36 {
-                            "5 GHz".to_string()
-                        } else {
-                            "2.4 GHz".to_string()
-                        };
+                        bssid.frequency = classify_wifi_band(bssid.channel);
                     }
                 } else {
                     if key.contains("authentication") {
@@ -145,6 +141,16 @@ fn parse_netsh_wlan_networks(output: &str) -> Vec<WifiNetwork> {
     networks
 }
 
+fn classify_wifi_band(channel: u32) -> String {
+    if channel == 0 {
+        "Unknown".to_string()
+    } else if channel >= 36 {
+        "5 GHz".to_string()
+    } else {
+        "2.4 GHz".to_string()
+    }
+}
+
 fn finalize_network(net: &mut WifiNetwork) {
     if net.bssids.is_empty() {
         return;
@@ -166,7 +172,7 @@ fn finalize_network(net: &mut WifiNetwork) {
 
     net.signal = net.bssids.iter().map(|b| b.signal).max().unwrap_or(0);
 
-    let has_2g = net.bssids.iter().any(|b| b.channel < 36);
+    let has_2g = net.bssids.iter().any(|b| (1..36).contains(&b.channel));
     let has_5g = net.bssids.iter().any(|b| b.channel >= 36);
 
     net.band = match (has_2g, has_5g) {
@@ -248,5 +254,97 @@ fn parse_netsh_wlan_interface(output: &str) -> Option<ActiveWifiInterface> {
     // Always locate and return the active interface that is physically "connected"
     interfaces
         .into_iter()
-        .find(|iface| iface.state == "connected")
+        .find(|iface| iface.state.eq_ignore_ascii_case("connected"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_netsh_wlan_networks_parses_ssids_hidden_and_dedups_bssids() {
+        let sample = "\
+Interface name : Wi-Fi
+There are 2 networks currently visible.
+
+SSID 1 : HomeFiber
+    Network type            : Infrastructure
+    Authentication          : WPA2-Personal
+    Encryption              : CCMP
+    BSSID 1                 : aa:bb:cc:dd:ee:01
+         Signal             : 62%
+         Radio type         : 802.11n
+         Channel            : 6
+    BSSID 2                 : aa:bb:cc:dd:ee:01
+         Signal             : 78%
+         Radio type         : 802.11n
+         Channel            : 6
+    BSSID 3                 : 11:22:33:44:55:66
+         Signal             : 90%
+         Radio type         : 802.11ac
+         Channel            : 149
+
+SSID 2 :
+    Network type            : Infrastructure
+    Authentication          : Open
+    Encryption              : None
+    BSSID 1                 : 00:11:22:33:44:55
+         Signal             : 40%
+         Radio type         : 802.11g
+         Channel            : 1
+";
+
+        let networks = parse_netsh_wlan_networks(sample);
+        assert_eq!(networks.len(), 2);
+
+        let home = &networks[0];
+        assert_eq!(home.ssid, "HomeFiber");
+        assert_eq!(home.authentication, "WPA2-Personal");
+        assert_eq!(home.encryption, "CCMP");
+        assert_eq!(home.band, "Mixed");
+        assert_eq!(home.signal, 90);
+        assert_eq!(home.bssids.len(), 2);
+        assert_eq!(home.bssids[0].bssid, "AA:BB:CC:DD:EE:01");
+        assert_eq!(home.bssids[0].signal, 78);
+        assert_eq!(home.bssids[0].frequency, "2.4 GHz");
+        assert_eq!(home.bssids[1].frequency, "5 GHz");
+
+        let hidden = &networks[1];
+        assert_eq!(hidden.ssid, "<Hidden SSID>");
+        assert_eq!(hidden.band, "2.4 GHz");
+        assert_eq!(hidden.signal, 40);
+    }
+
+    #[test]
+    fn parse_netsh_wlan_interface_selects_connected_case_insensitively() {
+        let sample = "\
+There are 2 interfaces on the system:
+
+    Name                   : Wi-Fi 2
+    Description            : Secondary Adapter
+    Physical address       : 00:11:22:33:44:55
+    State                  : disconnected
+
+    Name                   : Wi-Fi
+    Description            : Intel(R) Wi-Fi 6 AX201
+    Physical address       : aa:bb:cc:dd:ee:ff
+    State                  : Connected
+    SSID                   : StudioNet
+    AP BSSID               : 12:34:56:78:9a:bc
+    Receive rate (Mbps)    : 866.7
+    Transmit rate (Mbps)   : 780.2
+    Signal                 : 88%
+    Channel                : 36
+";
+
+        let active = parse_netsh_wlan_interface(sample).expect("connected interface should be found");
+        assert_eq!(active.name, "Wi-Fi");
+        assert_eq!(active.mac, "AA:BB:CC:DD:EE:FF");
+        assert_eq!(active.ssid, "StudioNet");
+        assert_eq!(active.bssid, "12:34:56:78:9A:BC");
+        assert_eq!(active.signal, 88);
+        assert_eq!(active.channel, 36);
+        assert_eq!(active.receive_rate, 867);
+        assert_eq!(active.transmit_rate, 780);
+    }
 }

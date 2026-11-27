@@ -36,7 +36,11 @@ fn get_native_arp_table() -> anyhow::Result<Vec<(Ipv4Addr, String, String)>> {
         return Ok(Vec::new());
     }
 
-    let num_entries = u32::from_ne_bytes(buffer[0..4].try_into().unwrap()) as usize;
+    let num_entries = u32::from_ne_bytes(
+        buffer[0..4]
+            .try_into()
+            .context("ARP table: failed to read entry count from GetIpNetTable buffer")?,
+    ) as usize;
     let entry_size = 24;
 
     let mut entries = Vec::new();
@@ -48,10 +52,18 @@ fn get_native_arp_table() -> anyhow::Result<Vec<(Ipv4Addr, String, String)>> {
 
         let row_bytes = &buffer[offset..offset + entry_size];
 
-        let phys_addr_len = u32::from_ne_bytes(row_bytes[4..8].try_into().unwrap()) as usize;
+        let phys_addr_len = u32::from_ne_bytes(
+            row_bytes[4..8]
+                .try_into()
+                .context("ARP table: failed to read physical address length from row bytes")?,
+        ) as usize;
         let mac_bytes = &row_bytes[8..8 + phys_addr_len.min(8)];
         let ip_bytes = &row_bytes[16..20];
-        let dw_type = u32::from_ne_bytes(row_bytes[20..24].try_into().unwrap());
+        let dw_type = u32::from_ne_bytes(
+            row_bytes[20..24]
+                .try_into()
+                .context("ARP table: failed to read entry type from row bytes")?,
+        );
 
         if dw_type == 2 {
             continue;
@@ -146,15 +158,20 @@ pub async fn scan_subnet_payload() -> anyhow::Result<SubnetScanResponse> {
             let local_ip_str = local_ip_payload.local_ip.clone();
             set.spawn(async move {
                 let ip_addr = std::net::IpAddr::V4(ip);
-                let hostname = match resolver_clone.reverse_lookup(ip_addr).await {
-                    Ok(lookup) => {
+                let hostname = match tokio::time::timeout(
+                    tokio::time::Duration::from_millis(800),
+                    resolver_clone.reverse_lookup(ip_addr),
+                )
+                .await
+                {
+                    Ok(Ok(lookup)) => {
                         if let Some(name) = lookup.iter().next() {
                             name.to_utf8().trim_end_matches('.').to_string()
                         } else {
                             "Unknown".to_string()
                         }
                     }
-                    Err(_) => "Unknown".to_string(),
+                    _ => "Unknown".to_string(),
                 };
 
                 let is_gateway = Some(ip.to_string()) == default_gateway_clone;
@@ -208,22 +225,27 @@ pub async fn scan_subnet_payload() -> anyhow::Result<SubnetScanResponse> {
         }
     });
 
-    let cidr = match subnet_mask_parsed.to_string().as_str() {
-        "255.255.255.0" => "24",
-        "255.255.0.0" => "16",
-        "255.0.0.0" => "8",
-        _ => "24",
-    };
-
-    let base_ip = if let Some(dot_idx) = local_ip_payload.local_ip.rfind('.') {
-        &local_ip_payload.local_ip[0..dot_idx]
-    } else {
-        "192.168.1"
-    };
-
     Ok(SubnetScanResponse {
-        subnet: format!("{}.0/{}", base_ip, cidr),
+        subnet: format_subnet_cidr(network_u32, mask_u32),
         local_ip: local_ip_payload.local_ip,
         devices,
     })
+}
+
+fn format_subnet_cidr(network_u32: u32, mask_u32: u32) -> String {
+    let network_addr = Ipv4Addr::from(network_u32);
+    let prefix_len = mask_u32.count_ones();
+    format!("{network_addr}/{prefix_len}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn format_subnet_cidr_handles_non_byte_aligned_masks() {
+        let ip = u32::from(Ipv4Addr::new(192, 168, 1, 140));
+        let mask = u32::from(Ipv4Addr::new(255, 255, 255, 128));
+        assert_eq!(format_subnet_cidr(ip & mask, mask), "192.168.1.128/25");
+    }
 }

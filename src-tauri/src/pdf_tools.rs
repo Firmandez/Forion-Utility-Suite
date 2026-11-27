@@ -11,6 +11,7 @@ use printpdf::{
 };
 use tauri::{Emitter, Manager};
 
+use crate::services::file_io::map_file_io_error;
 use crate::models::{
     ImageToPdfResponsePayload, PdfMergeResponsePayload, PdfMetadataPayload,
     PdfMetadataUpdatePayload, PdfSplitResponsePayload, PdfToImagesResponsePayload,
@@ -30,150 +31,190 @@ pub async fn merge_pdfs_payload(
     let window_label = window.label().to_string();
 
     tokio::task::spawn_blocking(move || {
-        validate_pdf_input_files(&files, 2)?;
-        validate_output_pdf_path(&output_path)?;
-
-        let total_files = files.len();
-        let mut max_id = 1_u32;
-        let mut total_pages = 0_usize;
-        let mut documents_pages = BTreeMap::new();
-        let mut documents_objects = BTreeMap::new();
-        let mut merged_document = Document::with_version("1.5");
-
-        emit_pdf_tools_progress(
-            &app_handle,
-            &window_label,
-            "merge",
-            "Preparing merge queue",
-            0,
-            total_files,
-            "Validating PDF files",
-        )?;
-
-        for (index, file_path) in files.iter().enumerate() {
-            let file_name = get_base_name(file_path);
-            let mut document = load_pdf_document(file_path)?;
-
-            document.renumber_objects_with(max_id);
-            max_id = document.max_id + 1;
-
-            for object_id in document.get_pages().into_values() {
-                let object = document
-                    .get_object(object_id)
-                    .with_context(|| format!("Failed to read page object in {file_name}."))?
-                    .to_owned();
-                documents_pages.insert(object_id, object);
-            }
-
-            total_pages += document.get_pages().len();
-            documents_objects.extend(document.objects);
-
+        merge_pdfs_blocking(&files, &output_path, |item_name, completed, total, message| {
             emit_pdf_tools_progress(
                 &app_handle,
                 &window_label,
                 "merge",
-                &file_name,
-                index + 1,
-                total_files,
-                &format!("Merged {file_name}"),
-            )?;
-        }
-
-        let mut catalog_object: Option<(ObjectId, Object)> = None;
-        let mut pages_object: Option<(ObjectId, Object)> = None;
-
-        for (object_id, object) in documents_objects {
-            match object.type_name().unwrap_or(b"") {
-                b"Catalog" => {
-                    if catalog_object.is_none() {
-                        catalog_object = Some((object_id, object));
-                    }
-                }
-                b"Pages" => {
-                    if let Ok(dictionary) = object.as_dict() {
-                        let mut dictionary = dictionary.clone();
-
-                        if let Some((_, existing_object)) = &pages_object {
-                            if let Ok(existing_dictionary) = existing_object.as_dict() {
-                                dictionary.extend(existing_dictionary);
-                            }
-                        }
-
-                        let retained_id = pages_object
-                            .as_ref()
-                            .map(|(id, _)| *id)
-                            .unwrap_or(object_id);
-                        pages_object = Some((retained_id, Object::Dictionary(dictionary)));
-                    }
-                }
-                b"Page" | b"Outlines" | b"Outline" => {}
-                _ => {
-                    merged_document.objects.insert(object_id, object);
-                }
-            }
-        }
-
-        let (pages_id, pages_object) = pages_object
-            .ok_or_else(|| anyhow!("Pages root not found while merging PDF documents."))?;
-        let (catalog_id, catalog_object) = catalog_object
-            .ok_or_else(|| anyhow!("Catalog root not found while merging PDF documents."))?;
-
-        for (object_id, object) in &documents_pages {
-            if let Ok(dictionary) = object.as_dict() {
-                let mut dictionary = dictionary.clone();
-                dictionary.set("Parent", pages_id);
-                merged_document
-                    .objects
-                    .insert(*object_id, Object::Dictionary(dictionary));
-            }
-        }
-
-        if let Ok(dictionary) = pages_object.as_dict() {
-            let mut dictionary = dictionary.clone();
-            dictionary.set("Count", documents_pages.len() as u32);
-            dictionary.set(
-                "Kids",
-                documents_pages
-                    .keys()
-                    .copied()
-                    .map(Object::Reference)
-                    .collect::<Vec<_>>(),
-            );
-            merged_document
-                .objects
-                .insert(pages_id, Object::Dictionary(dictionary));
-        }
-
-        if let Ok(dictionary) = catalog_object.as_dict() {
-            let mut dictionary = dictionary.clone();
-            dictionary.set("Pages", pages_id);
-            dictionary.remove(b"Outlines");
-            merged_document
-                .objects
-                .insert(catalog_id, Object::Dictionary(dictionary));
-        }
-
-        merged_document.trailer.set("Root", catalog_id);
-        merged_document.max_id = merged_document.objects.len() as u32;
-        merged_document.renumber_objects();
-
-        let output_path_buf = PathBuf::from(&output_path);
-        ensure_parent_directory(&output_path_buf)?;
-        merged_document.save(&output_path_buf).with_context(|| {
-            format!(
-                "Failed to save merged PDF to {}.",
-                output_path_buf.display()
+                item_name,
+                completed,
+                total,
+                message,
             )
-        })?;
-
-        Ok(PdfMergeResponsePayload {
-            output_path,
-            merged_files: total_files,
-            total_pages,
         })
     })
     .await
     .context("PDF merge worker panicked before completing.")?
+}
+
+fn apply_inherited_page_attributes(document: &Document, page_dict: &mut lopdf::Dictionary) {
+    const INHERITABLE_KEYS: [&[u8]; 4] = [b"MediaBox", b"CropBox", b"Resources", b"Rotate"];
+    let mut current_parent = page_dict
+        .get(b"Parent")
+        .ok()
+        .and_then(|obj| obj.as_reference().ok());
+    let mut visited = std::collections::HashSet::new();
+
+    while let Some(parent_id) = current_parent {
+        if !visited.insert(parent_id) {
+            break;
+        }
+        let Ok(parent_dict) = document.get_object(parent_id).and_then(|o| o.as_dict()) else {
+            break;
+        };
+        for key in INHERITABLE_KEYS {
+            if page_dict.get(key).is_err() {
+                if let Ok(value) = parent_dict.get(key) {
+                    page_dict.set(key, value.clone());
+                }
+            }
+        }
+        current_parent = parent_dict
+            .get(b"Parent")
+            .ok()
+            .and_then(|obj| obj.as_reference().ok());
+    }
+}
+
+fn merge_pdfs_blocking<F>(
+    files: &[String],
+    output_path: &str,
+    mut on_progress: F,
+) -> anyhow::Result<PdfMergeResponsePayload>
+where
+    F: FnMut(&str, usize, usize, &str) -> anyhow::Result<()>,
+{
+    validate_pdf_input_files(files, 2)?;
+    validate_output_pdf_path(output_path)?;
+
+    let total_files = files.len();
+    let mut max_id = 1_u32;
+    let mut total_pages = 0_usize;
+    let mut documents_pages: Vec<(ObjectId, Object)> = Vec::new();
+    let mut documents_objects = BTreeMap::new();
+    let mut merged_document = Document::with_version("1.5");
+
+    on_progress("Preparing merge queue", 0, total_files, "Validating PDF files")?;
+
+    for (index, file_path) in files.iter().enumerate() {
+        let file_name = get_base_name(file_path);
+        let mut document = load_pdf_document(file_path)?;
+
+        document.renumber_objects_with(max_id);
+        max_id = document.max_id + 1;
+
+        let page_ids: Vec<ObjectId> = document.get_pages().into_values().collect();
+        for object_id in &page_ids {
+            let mut object = document
+                .get_object(*object_id)
+                .with_context(|| format!("Failed to read page object in {file_name}."))?
+                .to_owned();
+            if let Ok(page_dict) = object.as_dict_mut() {
+                // Materialize inherited MediaBox/Resources onto each Page before reparenting.
+                apply_inherited_page_attributes(&document, page_dict);
+            }
+            documents_pages.push((*object_id, object));
+        }
+
+        total_pages += page_ids.len();
+        documents_objects.extend(document.objects);
+
+        on_progress(
+            &file_name,
+            index + 1,
+            total_files,
+            &format!("Merged {file_name}"),
+        )?;
+    }
+
+    let mut catalog_object: Option<(ObjectId, Object)> = None;
+    let mut pages_object: Option<(ObjectId, Object)> = None;
+
+    for (object_id, object) in documents_objects {
+        match object.type_name().unwrap_or(b"") {
+            b"Catalog" => {
+                if catalog_object.is_none() {
+                    catalog_object = Some((object_id, object));
+                }
+            }
+            b"Pages" => {
+                if let Ok(dictionary) = object.as_dict() {
+                    // Preserve first Pages root without inheriting MediaBox/Resources;
+                    // Kids and Count are rebuilt from documents_pages below.
+                    if pages_object.is_none() {
+                        let mut root_pages = dictionary.clone();
+                        root_pages.remove(b"MediaBox");
+                        root_pages.remove(b"CropBox");
+                        root_pages.remove(b"Resources");
+                        root_pages.remove(b"Rotate");
+                        pages_object = Some((object_id, Object::Dictionary(root_pages)));
+                    }
+                }
+            }
+            b"Page" | b"Outlines" | b"Outline" => {}
+            _ => {
+                merged_document.objects.insert(object_id, object);
+            }
+        }
+    }
+
+    let (pages_id, pages_object) = pages_object
+        .ok_or_else(|| anyhow!("Pages root not found while merging PDF documents."))?;
+    let (catalog_id, catalog_object) = catalog_object
+        .ok_or_else(|| anyhow!("Catalog root not found while merging PDF documents."))?;
+
+    for (object_id, object) in &documents_pages {
+        if let Ok(dictionary) = object.as_dict() {
+            let mut dictionary = dictionary.clone();
+            dictionary.set("Parent", pages_id);
+            merged_document
+                .objects
+                .insert(*object_id, Object::Dictionary(dictionary));
+        }
+    }
+
+    if let Ok(dictionary) = pages_object.as_dict() {
+        let mut dictionary = dictionary.clone();
+        dictionary.set("Count", documents_pages.len() as u32);
+        dictionary.set(
+            "Kids",
+            documents_pages
+                .iter()
+                .map(|(object_id, _)| Object::Reference(*object_id))
+                .collect::<Vec<_>>(),
+        );
+        merged_document
+            .objects
+            .insert(pages_id, Object::Dictionary(dictionary));
+    }
+
+    if let Ok(dictionary) = catalog_object.as_dict() {
+        let mut dictionary = dictionary.clone();
+        dictionary.set("Pages", pages_id);
+        dictionary.remove(b"Outlines");
+        merged_document
+            .objects
+            .insert(catalog_id, Object::Dictionary(dictionary));
+    }
+
+    merged_document.trailer.set("Root", catalog_id);
+    merged_document.max_id = merged_document.objects.len() as u32;
+    merged_document.renumber_objects();
+
+    let output_path_buf = PathBuf::from(output_path);
+    ensure_parent_directory(&output_path_buf)?;
+    merged_document.save(&output_path_buf).with_context(|| {
+        format!(
+            "Failed to save merged PDF to {}.",
+            output_path_buf.display()
+        )
+    })?;
+
+    Ok(PdfMergeResponsePayload {
+        output_path: output_path.to_string(),
+        merged_files: total_files,
+        total_pages,
+    })
 }
 
 pub async fn split_pdf_payload(
@@ -185,73 +226,89 @@ pub async fn split_pdf_payload(
     let window_label = window.label().to_string();
 
     tokio::task::spawn_blocking(move || {
-        validate_pdf_input_file(&file)?;
-        let source_document = load_pdf_document(&file)?;
-        let pages = source_document.get_pages();
-
-        if pages.is_empty() {
-            bail!("The selected PDF does not contain any pages to split.");
-        }
-
-        let output_dir_path = PathBuf::from(&output_dir);
-        ensure_directory(&output_dir_path)?;
-
-        let total_pages = pages.len();
-        let digits = total_pages.to_string().len().max(3);
-        let source_stem = get_file_stem(&file, "document");
-        let mut generated_files = Vec::with_capacity(total_pages);
-
-        emit_pdf_tools_progress(
-            &app_handle,
-            &window_label,
-            "split",
-            &get_base_name(&file),
-            0,
-            total_pages,
-            "Preparing PDF split",
-        )?;
-
-        for page_number in pages.keys().copied() {
-            let mut split_document = source_document.clone();
-            let pages_to_delete = split_document
-                .get_pages()
-                .keys()
-                .copied()
-                .filter(|candidate| *candidate != page_number)
-                .collect::<Vec<_>>();
-
-            split_document.delete_pages(&pages_to_delete);
-            split_document.prune_objects();
-            split_document.renumber_objects();
-
-            let output_path =
-                build_split_output_path(&output_dir_path, &source_stem, page_number, digits);
-
-            split_document.save(&output_path).with_context(|| {
-                format!("Failed to save split page to {}.", output_path.display())
-            })?;
-
-            generated_files.push(output_path.to_string_lossy().into_owned());
-
+        split_pdf_blocking(&file, &output_dir, |item_name, completed, total, message| {
             emit_pdf_tools_progress(
                 &app_handle,
                 &window_label,
                 "split",
-                &format!("Page {page_number}"),
-                page_number as usize,
-                total_pages,
-                &format!("Saved page {page_number}"),
-            )?;
-        }
-
-        Ok(PdfSplitResponsePayload {
-            output_dir,
-            generated_files,
-            total_pages,
+                item_name,
+                completed,
+                total,
+                message,
+            )
         })
     })
     .await
     .context("PDF split worker panicked before completing.")?
+}
+
+fn split_pdf_blocking<F>(
+    file: &str,
+    output_dir: &str,
+    mut on_progress: F,
+) -> anyhow::Result<PdfSplitResponsePayload>
+where
+    F: FnMut(&str, usize, usize, &str) -> anyhow::Result<()>,
+{
+    validate_pdf_input_file(file)?;
+    let source_document = load_pdf_document(file)?;
+    let pages = source_document.get_pages();
+
+    if pages.is_empty() {
+        bail!("The selected PDF does not contain any pages to split.");
+    }
+
+    let output_dir_path = PathBuf::from(output_dir);
+    ensure_directory(&output_dir_path)?;
+
+    let total_pages = pages.len();
+    if total_pages > 200 {
+        eprintln!(
+            "[forion/pdf] Splitting {total_pages} pages: this may take a moment for large documents."
+        );
+    }
+
+    let digits = total_pages.to_string().len().max(3);
+    let source_stem = get_file_stem(file, "document");
+    let page_numbers: Vec<u32> = pages.keys().copied().collect();
+    let mut generated_files = Vec::with_capacity(total_pages);
+
+    on_progress(&get_base_name(file), 0, total_pages, "Preparing PDF split")?;
+
+    for (index, &page_number) in page_numbers.iter().enumerate() {
+        let mut split_document = source_document.clone();
+        let pages_to_delete: Vec<u32> = page_numbers
+            .iter()
+            .copied()
+            .filter(|&candidate| candidate != page_number)
+            .collect();
+
+        split_document.delete_pages(&pages_to_delete);
+        split_document.prune_objects();
+        split_document.renumber_objects();
+
+        let output_path =
+            build_split_output_path(&output_dir_path, &source_stem, page_number, digits);
+
+        split_document.save(&output_path).with_context(|| {
+            format!("Failed to save split page to {}.", output_path.display())
+        })?;
+
+        generated_files.push(output_path.to_string_lossy().into_owned());
+
+        on_progress(
+            &format!("Page {page_number}"),
+            index + 1,
+            total_pages,
+            &format!("Saved page {page_number}"),
+        )?;
+    }
+
+    Ok(PdfSplitResponsePayload {
+        output_dir: output_dir.to_string(),
+        generated_files,
+        total_pages,
+    })
 }
 
 pub async fn image_to_pdf_payload(
@@ -266,7 +323,7 @@ pub async fn image_to_pdf_payload(
         validate_image_input_files(&files)?;
         validate_output_pdf_path(&output_path)?;
 
-        let mut document = PdfDocument::new("Orion Utility Suite - Image to PDF");
+        let mut document = PdfDocument::new("Forion Utility Suite - Image to PDF");
         let mut pages = Vec::with_capacity(files.len());
         let mut warnings = Vec::<PdfWarnMsg>::new();
         let total_files = files.len();
@@ -715,19 +772,6 @@ fn get_file_stem(path: &str, fallback: &str) -> String {
         .unwrap_or_else(|| fallback.into())
 }
 
-fn map_file_io_error(error: std::io::Error, path: &Path, action: &str) -> anyhow::Error {
-    match error.kind() {
-        std::io::ErrorKind::NotFound => anyhow!("File not found: {}", path.display()),
-        std::io::ErrorKind::PermissionDenied => {
-            anyhow!(
-                "Permission denied while trying to {action} {}.",
-                path.display()
-            )
-        }
-        _ => anyhow!("Failed to {action} {}: {error}", path.display()),
-    }
-}
-
 pub async fn read_pdf_metadata_payload(file: String) -> anyhow::Result<PdfMetadataPayload> {
     tokio::task::spawn_blocking(move || {
         validate_pdf_input_file(&file)?;
@@ -1021,7 +1065,7 @@ mod tests {
 
     #[test]
     fn read_pdf_metadata_extracts_document_info_dictionary() {
-        let temp_dir = env::temp_dir().join(format!("orion-pdf-metadata-read-{}", Uuid::new_v4()));
+        let temp_dir = env::temp_dir().join(format!("forion-pdf-metadata-read-{}", Uuid::new_v4()));
         fs::create_dir_all(&temp_dir).expect("temp dir should be created");
         let pdf_path = create_test_pdf_with_metadata(&temp_dir, "source.pdf");
 
@@ -1033,16 +1077,16 @@ mod tests {
             .expect("metadata should be read");
 
         assert_eq!(metadata.title.as_deref(), Some("Original Title"));
-        assert_eq!(metadata.author.as_deref(), Some("Orion Author"));
+        assert_eq!(metadata.author.as_deref(), Some("Forion Author"));
         assert_eq!(metadata.subject.as_deref(), Some("Metadata Smoke"));
-        assert_eq!(metadata.keywords.as_deref(), Some("orion, pdf, metadata"));
+        assert_eq!(metadata.keywords.as_deref(), Some("forion, pdf, metadata"));
 
         let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
     fn write_pdf_metadata_saves_copy_and_preserves_original() {
-        let temp_dir = env::temp_dir().join(format!("orion-pdf-metadata-write-{}", Uuid::new_v4()));
+        let temp_dir = env::temp_dir().join(format!("forion-pdf-metadata-write-{}", Uuid::new_v4()));
         fs::create_dir_all(&temp_dir).expect("temp dir should be created");
         let source_path = create_test_pdf_with_metadata(&temp_dir, "source.pdf");
         let output_path = temp_dir.join("updated.pdf");
@@ -1055,7 +1099,7 @@ mod tests {
                 title: Some("Updated Title".into()),
                 author: Some("".into()),
                 subject: Some("Updated Subject".into()),
-                keywords: Some("orion, updated".into()),
+                keywords: Some("forion, updated".into()),
                 clear_existing: false,
             }))
             .expect("metadata copy should be saved");
@@ -1063,7 +1107,7 @@ mod tests {
         assert_eq!(updated.title.as_deref(), Some("Updated Title"));
         assert_eq!(updated.author, None);
         assert_eq!(updated.subject.as_deref(), Some("Updated Subject"));
-        assert_eq!(updated.keywords.as_deref(), Some("orion, updated"));
+        assert_eq!(updated.keywords.as_deref(), Some("forion, updated"));
         assert!(updated.modification_date.is_some());
 
         let original = runtime
@@ -1072,14 +1116,14 @@ mod tests {
             ))
             .expect("original metadata should remain readable");
         assert_eq!(original.title.as_deref(), Some("Original Title"));
-        assert_eq!(original.author.as_deref(), Some("Orion Author"));
+        assert_eq!(original.author.as_deref(), Some("Forion Author"));
 
         let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
     fn clear_pdf_metadata_removes_info_values_and_xmp_reference() {
-        let temp_dir = env::temp_dir().join(format!("orion-pdf-metadata-clear-{}", Uuid::new_v4()));
+        let temp_dir = env::temp_dir().join(format!("forion-pdf-metadata-clear-{}", Uuid::new_v4()));
         fs::create_dir_all(&temp_dir).expect("temp dir should be created");
         let source_path = create_test_pdf_with_metadata(&temp_dir, "source.pdf");
         let output_path = temp_dir.join("clean.pdf");
@@ -1120,7 +1164,7 @@ mod tests {
             !matches!(
                 object,
                 Object::Stream(stream)
-                    if stream.content == b"<x:xmpmeta>orion metadata smoke</x:xmpmeta>".to_vec()
+                    if stream.content == b"<x:xmpmeta>forion metadata smoke</x:xmpmeta>".to_vec()
             )
         }));
 
@@ -1129,7 +1173,7 @@ mod tests {
 
     #[test]
     fn create_pdf_page_from_image_writes_a_valid_pdf() {
-        let temp_dir = env::temp_dir().join(format!("orion-pdf-tools-{}", Uuid::new_v4()));
+        let temp_dir = env::temp_dir().join(format!("forion-pdf-tools-{}", Uuid::new_v4()));
         fs::create_dir_all(&temp_dir).expect("temp dir should be created");
 
         let image_path = temp_dir.join("sample.png");
@@ -1184,7 +1228,7 @@ mod tests {
             library_path.display()
         );
 
-        let temp_dir = env::temp_dir().join(format!("orion-pdfium-render-{}", Uuid::new_v4()));
+        let temp_dir = env::temp_dir().join(format!("forion-pdfium-render-{}", Uuid::new_v4()));
         fs::create_dir_all(&temp_dir).expect("temp dir should be created");
 
         let image_path = temp_dir.join("source.png");
@@ -1255,10 +1299,10 @@ mod tests {
         let mut document = Document::load(&pdf_path).expect("generated PDF should load");
         let mut info = lopdf::Dictionary::new();
         info.set("Title", Object::string_literal("Original Title"));
-        info.set("Author", Object::string_literal("Orion Author"));
+        info.set("Author", Object::string_literal("Forion Author"));
         info.set("Subject", Object::string_literal("Metadata Smoke"));
-        info.set("Keywords", Object::string_literal("orion, pdf, metadata"));
-        info.set("Creator", Object::string_literal("Orion Test"));
+        info.set("Keywords", Object::string_literal("forion, pdf, metadata"));
+        info.set("Creator", Object::string_literal("Forion Test"));
         info.set("Producer", Object::string_literal("printpdf"));
         info.set(
             "CreationDate",
@@ -1270,7 +1314,7 @@ mod tests {
 
         let metadata_id = document.add_object(Object::Stream(lopdf::Stream::new(
             lopdf::Dictionary::new(),
-            b"<x:xmpmeta>orion metadata smoke</x:xmpmeta>".to_vec(),
+            b"<x:xmpmeta>forion metadata smoke</x:xmpmeta>".to_vec(),
         )));
         let catalog_id = document
             .trailer
@@ -1286,5 +1330,140 @@ mod tests {
             .save(&pdf_path)
             .expect("metadata test PDF should be saved");
         pdf_path
+    }
+
+    fn create_test_pdf_with_inherited_mediabox(
+        temp_dir: &Path,
+        file_name: &str,
+        width: f32,
+        height: f32,
+    ) -> PathBuf {
+        let pdf_path = temp_dir.join(file_name);
+        let mut doc = Document::with_version("1.5");
+        let pages_id = doc.new_object_id();
+        let content_id = doc.add_object(lopdf::Stream::new(lopdf::Dictionary::new(), Vec::new()));
+        let mut page_dict = lopdf::Dictionary::new();
+        page_dict.set("Type", Object::Name(b"Page".to_vec()));
+        page_dict.set("Parent", Object::Reference(pages_id));
+        page_dict.set("Contents", Object::Reference(content_id));
+        let page_id = doc.add_object(Object::Dictionary(page_dict));
+
+        let mut pages_dict = lopdf::Dictionary::new();
+        pages_dict.set("Type", Object::Name(b"Pages".to_vec()));
+        pages_dict.set("Count", Object::Integer(1));
+        pages_dict.set("Kids", Object::Array(vec![Object::Reference(page_id)]));
+        pages_dict.set(
+            "MediaBox",
+            Object::Array(vec![
+                Object::Real(0.0),
+                Object::Real(0.0),
+                Object::Real(width),
+                Object::Real(height),
+            ]),
+        );
+        doc.objects.insert(pages_id, Object::Dictionary(pages_dict));
+
+        let mut catalog = lopdf::Dictionary::new();
+        catalog.set("Type", Object::Name(b"Catalog".to_vec()));
+        catalog.set("Pages", Object::Reference(pages_id));
+        let catalog_id = doc.add_object(Object::Dictionary(catalog));
+        doc.trailer.set("Root", Object::Reference(catalog_id));
+        doc.save(&pdf_path).expect("test PDF should save");
+        pdf_path
+    }
+
+    #[test]
+    fn merge_pdfs_preserves_distinct_page_mediaboxes() {
+        let temp_dir = env::temp_dir().join(format!("forion-pdf-merge-{}", Uuid::new_v4()));
+        fs::create_dir_all(&temp_dir).expect("temp dir should be created");
+
+        let a4_path = create_test_pdf_with_inherited_mediabox(&temp_dir, "a4.pdf", 595.0, 842.0);
+        let letter_path =
+            create_test_pdf_with_inherited_mediabox(&temp_dir, "letter.pdf", 612.0, 792.0);
+        let merged_path = temp_dir.join("merged.pdf");
+
+        let result = merge_pdfs_blocking(
+            &[
+                a4_path.to_string_lossy().into_owned(),
+                letter_path.to_string_lossy().into_owned(),
+            ],
+            merged_path.to_string_lossy().as_ref(),
+            |_, _, _, _| Ok(()),
+        )
+        .expect("merge should succeed");
+
+        assert_eq!(result.total_pages, 2);
+
+        let merged_doc = Document::load(&merged_path).expect("merged PDF should load");
+        let pages = merged_doc.get_pages();
+        assert_eq!(pages.len(), 2);
+
+        let page1_id = pages[&1];
+        let page2_id = pages[&2];
+
+        let box1 = merged_doc
+            .get_object(page1_id)
+            .and_then(|o| o.as_dict())
+            .and_then(|d| d.get(b"MediaBox"))
+            .and_then(|o| o.as_array())
+            .expect("page 1 should preserve MediaBox");
+        let box2 = merged_doc
+            .get_object(page2_id)
+            .and_then(|o| o.as_dict())
+            .and_then(|d| d.get(b"MediaBox"))
+            .and_then(|o| o.as_array())
+            .expect("page 2 should preserve MediaBox");
+
+        let num = |obj: &Object| -> f32 {
+            match obj {
+                Object::Integer(v) => *v as f32,
+                Object::Real(v) => *v,
+                other => panic!("expected numeric MediaBox entry, got {other:?}"),
+            }
+        };
+
+        assert_eq!(num(&box1[2]), 595.0);
+        assert_eq!(num(&box1[3]), 842.0);
+        assert_eq!(num(&box2[2]), 612.0);
+        assert_eq!(num(&box2[3]), 792.0);
+
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn split_pdf_extracts_all_pages() {
+        let temp_dir = env::temp_dir().join(format!("forion-pdf-split-{}", Uuid::new_v4()));
+        fs::create_dir_all(&temp_dir).expect("temp dir should be created");
+
+        let pdf1 = create_test_pdf_with_inherited_mediabox(&temp_dir, "p1.pdf", 595.0, 842.0);
+        let pdf2 = create_test_pdf_with_inherited_mediabox(&temp_dir, "p2.pdf", 612.0, 792.0);
+        let combined = temp_dir.join("combined.pdf");
+        let split_dir = temp_dir.join("split");
+
+        merge_pdfs_blocking(
+            &[
+                pdf1.to_string_lossy().into_owned(),
+                pdf2.to_string_lossy().into_owned(),
+            ],
+            combined.to_string_lossy().as_ref(),
+            |_, _, _, _| Ok(()),
+        )
+        .expect("combined PDF should be created");
+
+        let split_result = split_pdf_blocking(
+            combined.to_string_lossy().as_ref(),
+            split_dir.to_string_lossy().as_ref(),
+            |_, _, _, _| Ok(()),
+        )
+        .expect("split should succeed");
+
+        assert_eq!(split_result.total_pages, 2);
+        assert_eq!(split_result.generated_files.len(), 2);
+        for generated in &split_result.generated_files {
+            let doc = Document::load(generated).expect("split page should load");
+            assert_eq!(doc.get_pages().len(), 1);
+        }
+
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 }

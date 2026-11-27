@@ -18,11 +18,11 @@ pub fn build_output_path(
     let mut candidate = output_folder.join(format!("{stem}.{extension}"));
 
     if candidate == source_path || candidate.exists() {
-        candidate = output_folder.join(format!("{stem}-orion-converted.{extension}"));
+        candidate = output_folder.join(format!("{stem}-forion-converted.{extension}"));
         let mut suffix = 2_u32;
 
         while candidate == source_path || candidate.exists() {
-            candidate = output_folder.join(format!("{stem}-orion-converted-{suffix}.{extension}"));
+            candidate = output_folder.join(format!("{stem}-forion-converted-{suffix}.{extension}"));
             suffix += 1;
         }
     }
@@ -46,7 +46,7 @@ mod tests {
 
     #[test]
     fn output_path_avoids_overwriting_source_file() {
-        let output_folder = env::temp_dir().join("orion-image-converter-tests");
+        let output_folder = env::temp_dir().join("forion-image-converter-tests");
         let source_path = output_folder.join("sample.png");
         let output_path =
             build_output_path(&output_folder, &source_path, &ImageOutputFormatPayload::Png)
@@ -57,6 +57,6 @@ mod tests {
             .file_name()
             .and_then(|value| value.to_str())
             .unwrap_or_default()
-            .starts_with("sample-orion-converted"));
+            .starts_with("sample-forion-converted"));
     }
 }

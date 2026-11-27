@@ -1,11 +1,11 @@
 {
-  "version": "0.6.3",
-  "notes": "add scan protection tooltip in QR generator, implement QR export functionality",
-  "pub_date": "2026-06-08T11:40:00Z",
+  "version": "0.8.0",
+  "notes": "Rebrand to Forion Utility Suite, refresh green palette & icons, improve YouTube Downloader & UI responsiveness, and fix Wi-Fi/PDF reliability.",
+  "pub_date": "2026-11-27T05:00:00Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSYWFsYk9iUkdrdkxxZXBpOUxib1VNckVOQlBHZm91czRMS0FXSStnRE9YVTZGRWY2NEJrdHltMFdTU3U3VldPV0xNMG90b000aCtobVF4bWN3YXVIb29DUCtJajkwNlFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzgwODkyMTEzCWZpbGU6T3Jpb24gVXRpbGl0eSBTdWl0ZV8wLjYuM194NjQtc2V0dXAuZXhlCjJUSlRHSUZMVDV1SnZUSWNzNXU5NU5iaXE3Qll4UzV2aGEvSllFMlJNeGxXNWRVTTRmR0gyVDFkRTV5TnR0MVNmVi8vZUovMllIUFpTNHZvVFh6U0NRPT0K",
-      "url": "https://github.com/Firmandez/Orion-Utility-Suite/releases/download/v0.6.3/Orion.Utility.Suite_0.6.3_x64-setup.exe"
+      "signature": "",
+      "url": "https://github.com/Firmandez/Forion-Utility-Suite/releases/download/v0.8.0/Forion.Utility.Suite_0.8.0_x64-setup.exe"
     }
   }
 }

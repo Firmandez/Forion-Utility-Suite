@@ -14,18 +14,20 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClassMap: Record<ButtonVariant, string> = {
   primary:
-    "border-transparent bg-[linear-gradient(135deg,var(--accent),var(--accent-strong))] text-white shadow-[0_5px_14px_color-mix(in_srgb,var(--accent-strong)_22%,transparent)] hover:brightness-110",
+    "border-transparent bg-(--primary) text-(--on-primary) hover:brightness-95",
   secondary:
-    "border-(--border-strong) bg-(--surface-3) text-(--text-primary) hover:bg-(--surface-4)",
-  ghost: "border-transparent bg-transparent text-(--text-secondary) hover:bg-white/5 hover:text-(--text-primary)",
-  outline: "border-(--border-subtle) bg-transparent text-(--text-primary) hover:border-(--accent-soft) hover:bg-white/5",
+    "border-transparent bg-(--secondary) text-(--on-secondary) hover:brightness-110",
+  ghost:
+    "border-transparent bg-transparent text-(--text-secondary) hover:bg-(--surface-hover) hover:text-(--text-primary)",
+  outline:
+    "border-(--border-subtle) bg-transparent text-(--text-primary) hover:border-(--border-strong) hover:bg-(--surface-hover)",
 };
 
 const sizeClassMap: Record<ButtonSize, string> = {
-  sm: "h-8 px-2.5 text-xs",
-  md: "h-9 px-3 text-[13px]",
-  lg: "h-10 px-4 text-sm",
-  icon: "h-9 w-9 px-0",
+  sm: "h-10 min-h-11 px-3 text-xs lg:h-8 lg:min-h-0 lg:px-2.5",
+  md: "h-10 min-h-11 px-3.5 text-[13px] lg:h-9 lg:min-h-0 lg:px-3",
+  lg: "h-11 min-h-11 px-4 text-sm lg:h-10 lg:min-h-0",
+  icon: "h-10 w-10 min-h-11 min-w-11 px-0 lg:h-9 lg:w-9 lg:min-h-0 lg:min-w-0",
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -45,7 +47,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     <button
       ref={ref}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-lg border font-semibold transition duration-200 outline-none focus-visible:ring-2 focus-visible:ring-(--accent-surface) disabled:cursor-not-allowed disabled:opacity-60",
+        "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border font-semibold transition duration-200 outline-none focus-visible:ring-2 focus-visible:ring-(--accent) disabled:cursor-not-allowed disabled:opacity-60",
         variantClassMap[variant],
         sizeClassMap[size],
         className,

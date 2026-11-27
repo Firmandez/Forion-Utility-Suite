@@ -194,9 +194,9 @@ export function QRGeneratorWorkspace() {
           title="Style & Export"
           description="Tune colors, size, scan protection, and logo."
           actions={
-            <div className="rounded-full border border-(--accent-soft) bg-(--accent-surface) px-3 py-1 text-[11px] uppercase tracking-widest text-(--accent-strong)">
-              PNG + SVG
-            </div>
+            <span className="font-mono text-xs text-(--text-muted)">
+              PNG / SVG
+            </span>
           }
         >
           <div className="space-y-3">
@@ -274,7 +274,7 @@ export function QRGeneratorWorkspace() {
 
                 {logoPreviewUrl && logoFiles[0] ? (
                   <div className="space-y-3">
-                    <div className="flex items-center gap-3 rounded-lg border bg-black/10 p-2.5">
+                    <div className="flex items-center gap-3 rounded-lg border bg-(--surface-inset) p-2.5">
                       <div className="flex size-10 items-center justify-center overflow-hidden rounded-lg border bg-white">
                         <img src={logoPreviewUrl} alt={logoFiles[0].name} className="max-h-full max-w-full object-contain" />
                       </div>
@@ -321,15 +321,15 @@ export function QRGeneratorWorkspace() {
           <div className="space-y-3">
             <div className="surface-panel-alt relative overflow-hidden p-3">
               <div className="flex items-center justify-between gap-3">
-                <div className="text-xs uppercase tracking-widest text-(--text-muted)">Realtime canvas</div>
-                <div className="rounded-full border border-(--accent-soft) bg-(--accent-surface) px-3 py-1 text-[11px] uppercase tracking-widest text-(--accent-strong)">
+                <div className="text-xs font-medium text-(--text-muted)">Realtime canvas</div>
+                <span className="font-mono text-xs tabular-nums text-(--text-muted)">
                   {form.size}px
-                </div>
+                </span>
               </div>
               <div className="mt-3 flex justify-center">
                 <div
                   className={cn(
-                    "relative flex min-h-[260px] w-full items-center justify-center rounded-xl border bg-[linear-gradient(180deg,rgba(255,255,255,0.86),rgba(235,245,255,0.92))] p-3",
+                    "relative flex min-h-[260px] w-full items-center justify-center rounded-xl border border-(--border-strong) bg-(--surface-2) p-3",
                     qrBuild.errors.length > 0 && "opacity-65",
                   )}
                 >
@@ -338,9 +338,16 @@ export function QRGeneratorWorkspace() {
                     className="flex w-full items-center justify-center [&>svg]:h-auto [&>svg]:max-w-full"
                   />
                   {qrBuild.errors.length > 0 ? (
-                    <div className="absolute inset-0 flex items-center justify-center bg-[rgba(4,10,18,0.42)] p-3 backdrop-blur-[2px]">
-                      <div className="max-w-xs rounded-xl border border-amber-300/20 bg-[rgba(11,20,34,0.92)] p-3 text-center">
-                        <div className="mx-auto flex size-9 items-center justify-center rounded-lg bg-amber-500/12 text-amber-300">
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/55 p-3">
+                      <div className="max-w-xs rounded-xl border border-(--border-strong) bg-(--surface-1) p-3 text-center shadow-lg">
+                        <div
+                          className="mx-auto flex size-9 items-center justify-center rounded-lg border"
+                          style={{
+                            backgroundColor: "var(--status-warn-bg)",
+                            borderColor: "var(--status-warn-border)",
+                            color: "var(--status-warn-text)",
+                          }}
+                        >
                           <AlertTriangle className="size-4" />
                         </div>
                         <div className="mt-2 text-sm font-semibold text-(--text-primary)">Waiting for valid input</div>

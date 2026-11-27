@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main-capability",
-  "description": "Capability for the Orion Utility Suite main window.",
+  "description": "Capability for the Forion Utility Suite main window.",
   "windows": ["main"],
   "permissions": ["core:default", "dialog:default", "store:default", "updater:default", "process:default"]
 }

@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react";
 
 export type ThemeMode = "dark" | "light" | "system";
 export type ResolvedThemeMode = "dark" | "light";
-export type AccentColorId = "cyan" | "emerald" | "amber" | "violet" | "rose";
+export type AccentColorId = "forion";
 export type BootstrapSource = "rust" | "mock";
 export type AsyncStatus = "loading" | "ready" | "error";
 export type ToolCategory =

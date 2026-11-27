@@ -28,8 +28,8 @@ export function DynamicPresetFields({
       return (
         <Input
           label="Destination URL"
-          hint="Orion assumes https:// when protocol is omitted."
-          placeholder="https://example.com/product/orion"
+          hint="Forion assumes https:// when protocol is omitted."
+          placeholder="https://example.com/product/forion"
           value={form.url}
           onChange={(event) => updateForm("url", event.target.value)}
         />
@@ -43,7 +43,7 @@ export function DynamicPresetFields({
           <Input
             label="SSID"
             hint="WiFi network name shown to scanners."
-            placeholder="Orion Office"
+            placeholder="Forion Office"
             value={form.wifiSsid}
             onChange={(event) => updateForm("wifiSsid", event.target.value)}
           />
@@ -117,7 +117,7 @@ export function DynamicPresetFields({
           <TextArea
             label="Starting message"
             hint="Optional. This message appears when the chat opens."
-            placeholder="Hi, I'm interested in Orion Utility Suite..."
+            placeholder="Hi, I'm interested in Forion Utility Suite..."
             value={form.whatsappMessage}
             onChange={(event) => updateForm("whatsappMessage", event.target.value)}
             className="min-h-[92px]"
@@ -138,7 +138,7 @@ export function DynamicPresetFields({
           <Input
             label="Subject"
             hint="Optional. Prefill the email subject."
-            placeholder="Hello Orion Team"
+            placeholder="Hello Forion Team"
             value={form.emailSubject}
             onChange={(event) => updateForm("emailSubject", event.target.value)}
           />
@@ -158,7 +158,7 @@ export function DynamicPresetFields({
         <div className="grid gap-4 xl:grid-cols-2">
           <Input
             label="First name"
-            placeholder="Orion"
+            placeholder="Forion"
             value={form.contactFirstName}
             onChange={(event) => updateForm("contactFirstName", event.target.value)}
           />
@@ -170,7 +170,7 @@ export function DynamicPresetFields({
           />
           <Input
             label="Organization"
-            placeholder="Orion Labs"
+            placeholder="Forion Labs"
             value={form.contactOrganization}
             onChange={(event) => updateForm("contactOrganization", event.target.value)}
           />
@@ -188,13 +188,13 @@ export function DynamicPresetFields({
           />
           <Input
             label="Email"
-            placeholder="hello@orion.local"
+            placeholder="hello@forion.local"
             value={form.contactEmail}
             onChange={(event) => updateForm("contactEmail", event.target.value)}
           />
           <Input
             label="Website"
-            placeholder="https://orion.local"
+            placeholder="https://forion.local"
             value={form.contactWebsite}
             onChange={(event) => updateForm("contactWebsite", event.target.value)}
           />

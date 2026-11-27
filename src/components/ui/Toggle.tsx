@@ -29,15 +29,15 @@ export function Toggle({ label, hint, checked, onCheckedChange, className, disab
         disabled={disabled}
         onClick={() => onCheckedChange(!checked)}
         className={cn(
-          "relative inline-flex h-6 w-10 shrink-0 rounded-full border p-1 transition outline-none focus-visible:ring-2 focus-visible:ring-(--accent-surface)",
-          checked ? "border-(--accent-soft) bg-(--accent-strong)" : "border-(--border-subtle) bg-(--surface-4)",
+          "relative inline-flex h-6 w-10 shrink-0 cursor-pointer rounded-full border p-1 transition outline-none focus-visible:ring-2 focus-visible:ring-(--accent)",
+          checked ? "border-(--accent) bg-(--accent)" : "border-(--border-strong) bg-(--surface-3)",
           disabled && "cursor-not-allowed",
         )}
       >
         <span
           className={cn(
-            "pointer-events-none absolute left-1 top-1 size-4 rounded-full bg-white shadow-lg transition-transform duration-200",
-            checked ? "translate-x-4" : "translate-x-0",
+            "pointer-events-none absolute left-1 top-1 size-4 rounded-full shadow-sm transition-transform duration-200",
+            checked ? "translate-x-4 bg-(--on-accent)" : "translate-x-0 bg-(--text-secondary)",
           )}
         />
       </button>

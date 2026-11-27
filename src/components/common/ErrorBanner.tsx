@@ -9,12 +9,18 @@ interface ErrorBannerProps {
 
 export function ErrorBanner({ title, message, icon: Icon = ShieldAlert }: ErrorBannerProps) {
   return (
-    <div className="rounded-xl border border-rose-400/18 bg-rose-500/10 p-3">
+    <div
+      className="rounded-xl border p-3"
+      style={{
+        backgroundColor: "var(--status-danger-bg)",
+        borderColor: "var(--status-danger-border)",
+      }}
+    >
       <div className="flex items-start gap-3">
-        <Icon className="mt-0.5 size-5 shrink-0 text-rose-300" />
+        <Icon className="mt-0.5 size-5 shrink-0" style={{ color: "var(--status-danger-text)" }} />
         <div>
           <div className="text-sm font-semibold text-(--text-primary)">{title}</div>
-          <div className="mt-1 text-sm leading-5 text-rose-100/90">{message}</div>
+          <div className="mt-1 text-sm leading-5" style={{ color: "var(--status-danger-text)" }}>{message}</div>
         </div>
       </div>
     </div>

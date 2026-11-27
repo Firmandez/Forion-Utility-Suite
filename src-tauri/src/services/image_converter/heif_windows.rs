@@ -14,7 +14,10 @@ pub fn decode_heif(
     input_path: &Path,
 ) -> anyhow::Result<DynamicImage> {
     ensure_windows()?;
-    let requested_output_path = temporary_png_path();
+    let temp_dir = temporary_work_dir();
+    std::fs::create_dir_all(&temp_dir)
+        .context("Failed to create temporary folder for HEIC/HEIF decoder.")?;
+    let requested_output_path = temp_dir.join("decoded.png");
     let tool = resolve_tool_path(app_handle, decoder_tool_name());
     let result = run_tool(
         &tool,
@@ -22,19 +25,25 @@ pub fn decode_heif(
     );
 
     if let Err(error) = result {
-        cleanup_decode_outputs(&requested_output_path);
+        let _ = std::fs::remove_dir_all(&temp_dir);
         return Err(error);
     }
 
     let output_path = decoded_output_candidates(&requested_output_path)
         .into_iter()
         .find(|path| path.exists())
-        .context("HEIC/HEIF decoder did not produce a PNG output.")?;
-    let image = ImageReader::open(&output_path)
-        .context("Failed to open temporary PNG produced by HEIC/HEIF decoder.")?
-        .decode()
-        .context("Failed to decode temporary PNG produced by HEIC/HEIF decoder.");
-    cleanup_decode_outputs(&requested_output_path);
+        .context("HEIC/HEIF decoder did not produce a PNG output.");
+    let image = match output_path {
+        Ok(path) => ImageReader::open(&path)
+            .context("Failed to open temporary PNG produced by HEIC/HEIF decoder.")
+            .and_then(|reader| {
+                reader
+                    .decode()
+                    .context("Failed to decode temporary PNG produced by HEIC/HEIF decoder.")
+            }),
+        Err(error) => Err(error),
+    };
+    let _ = std::fs::remove_dir_all(&temp_dir);
     image
 }
 
@@ -45,14 +54,17 @@ pub fn encode_heif(
     quality: u8,
 ) -> anyhow::Result<()> {
     ensure_windows()?;
-    let input_path = temporary_png_path();
+    let temp_dir = temporary_work_dir();
+    std::fs::create_dir_all(&temp_dir)
+        .context("Failed to create temporary folder for HEIC/HEIF encoder.")?;
+    let input_path = temp_dir.join("input.png");
     image
         .save_with_format(&input_path, image::ImageFormat::Png)
         .context("Failed to create temporary PNG for HEIC/HEIF encoder.")?;
     let tool = resolve_tool_path(app_handle, encoder_tool_name());
     let args = build_encode_args(&input_path, output_path, quality);
     let result = run_tool(&tool, &args);
-    let _ = std::fs::remove_file(input_path);
+    let _ = std::fs::remove_dir_all(&temp_dir);
     result
 }
 
@@ -87,6 +99,23 @@ fn resolve_tool_path(app_handle: &tauri::AppHandle, tool_name: &str) -> PathBuf 
             return bundled;
         }
     }
+
+    if let Ok(exe_path) = std::env::current_exe() {
+        if let Some(exe_dir) = exe_path.parent() {
+            let candidate = exe_dir.join(TOOLS_SUBDIR).join(tool_name);
+            if candidate.exists() {
+                return candidate;
+            }
+        }
+    }
+
+    let dev_candidate = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join(TOOLS_SUBDIR)
+        .join(tool_name);
+    if dev_candidate.exists() {
+        return dev_candidate;
+    }
+
     PathBuf::from(tool_name)
 }
 
@@ -125,8 +154,13 @@ fn run_tool<T: AsRef<OsStr>>(tool: &Path, args: &[T]) -> anyhow::Result<()> {
     Ok(())
 }
 
+fn temporary_work_dir() -> PathBuf {
+    std::env::temp_dir().join(format!("forion-heif-{}", Uuid::new_v4()))
+}
+
+#[cfg(test)]
 fn temporary_png_path() -> PathBuf {
-    std::env::temp_dir().join(format!("orion-image-converter-{}.png", Uuid::new_v4()))
+    std::env::temp_dir().join(format!("forion-image-converter-{}.png", Uuid::new_v4()))
 }
 
 fn decoded_output_candidates(requested_path: &Path) -> [PathBuf; 2] {
@@ -135,15 +169,9 @@ fn decoded_output_candidates(requested_path: &Path) -> [PathBuf; 2] {
         requested_path
             .file_stem()
             .and_then(|value| value.to_str())
-            .unwrap_or("orion-image-converter")
+            .unwrap_or("forion-image-converter")
     ));
     [requested_path.to_path_buf(), numbered]
-}
-
-fn cleanup_decode_outputs(requested_path: &Path) {
-    for path in decoded_output_candidates(requested_path) {
-        let _ = std::fs::remove_file(path);
-    }
 }
 
 trait IfEmpty {

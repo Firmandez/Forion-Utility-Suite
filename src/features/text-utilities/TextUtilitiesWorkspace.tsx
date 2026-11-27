@@ -1,12 +1,11 @@
 import {
   ArrowLeftRight,
-  CheckCircle2,
   ClipboardCopy,
   Eraser,
   FileJson2,
   Hash,
   Link2,
-  Sparkles,
+  SlidersHorizontal,
   TextCursorInput,
 } from "lucide-react";
 import { startTransition, useDeferredValue, useState } from "react";
@@ -30,7 +29,7 @@ import {
 const categoryIconMap: Record<TextUtilityCategory, typeof FileJson2> = {
   JSON: FileJson2,
   Encoding: Link2,
-  "Text Transform": Sparkles,
+  "Text Transform": SlidersHorizontal,
   Metrics: Hash,
 };
 
@@ -42,7 +41,7 @@ const textUtilityTabs = textUtilityOperations.map((operation) => ({
 
 export function TextUtilitiesWorkspace() {
   useOutletContext<AppBootstrapState>();
-  const [inputValue, setInputValue] = useState('{\n  "app": "Orion Utility Suite",\n  "mode": "offline-first"\n}');
+  const [inputValue, setInputValue] = useState('{\n  "app": "Forion Utility Suite",\n  "mode": "offline-first"\n}');
   const [operationId, setOperationId] = useState<TextUtilityOperationId>(defaultTextUtilityOperation);
   const deferredInputValue = useDeferredValue(inputValue);
   const activeOperation = getTextUtilityOperation(operationId);
@@ -143,35 +142,30 @@ export function TextUtilitiesWorkspace() {
         >
           <div className="space-y-3">
             {transformResult.errorMessage ? (
-              <div className="rounded-xl border border-rose-400/18 bg-rose-500/10 p-3">
+              <div
+                className="rounded-xl border p-3"
+                style={{
+                  backgroundColor: "var(--status-danger-bg)",
+                  borderColor: "var(--status-danger-border)",
+                }}
+              >
                 <div className="flex items-start gap-3">
-                  <FileJson2 className="mt-0.5 size-4 shrink-0 text-rose-300" />
+                  <FileJson2 className="mt-0.5 size-4 shrink-0" style={{ color: "var(--status-danger-text)" }} />
                   <div>
                     <div className="text-sm font-semibold text-(--text-primary)">Transform failed</div>
-                    <div className="mt-1 text-xs leading-4 text-rose-100/90">{transformResult.errorMessage}</div>
+                    <div className="mt-1 text-xs leading-4" style={{ color: "var(--status-danger-text)" }}>
+                      {transformResult.errorMessage}
+                    </div>
                   </div>
                 </div>
               </div>
-            ) : (
-              <div className="rounded-xl border border-emerald-400/18 bg-emerald-500/10 p-3">
-                <div className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-300" />
-                  <div>
-                    <div className="text-sm font-semibold text-(--text-primary)">{activeOperation.label} ready</div>
-                    <div className="mt-1 text-xs leading-4 text-(--text-secondary)">Processed locally and ready to copy.</div>
-                  </div>
-                </div>
-              </div>
-            )}
+            ) : null}
 
             <TextArea
               label={activeOperation.outputLabel}
               hint="This panel is read-only so transform results aren't accidentally modified."
-              value={
-                transformResult.errorMessage
-                  ? ""
-                  : transformResult.output || "No results yet. Start by filling the input panel or choosing another operation."
-              }
+              placeholder="No results yet. Start by filling the input panel or choosing another operation."
+              value={transformResult.errorMessage ? "" : transformResult.output}
               readOnly
               className="min-h-[260px] font-mono text-[13px]"
             />

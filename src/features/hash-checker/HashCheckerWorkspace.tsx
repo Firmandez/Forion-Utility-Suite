@@ -1,10 +1,11 @@
 import {
   FolderSearch2,
   Gauge,
+  ShieldCheck,
   ShieldX,
-  Sparkles,
 } from "lucide-react";
 import { useOutletContext } from "react-router-dom";
+import { DesktopOnlyBanner } from "@/components/common/DesktopOnlyBanner";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorBanner } from "@/components/common/ErrorBanner";
 import { PageSection } from "@/components/common/PageSection";
@@ -43,6 +44,8 @@ export function HashCheckerWorkspace() {
 
   return (
     <div className="space-y-4">
+      {!isDesktopRuntime && <DesktopOnlyBanner featureName="Hash Checker" />}
+
       <div className="grid items-start gap-4 xl:grid-cols-[1.05fr_0.95fr]">
         <PageSection
           title="Source File"
@@ -67,7 +70,7 @@ export function HashCheckerWorkspace() {
             />
 
             <div className="flex flex-wrap gap-2">
-              <Button leadingIcon={Sparkles} onClick={runHash} loading={status === "loading"} disabled={!selectedFilePath || !isDesktopRuntime}>
+              <Button leadingIcon={ShieldCheck} onClick={runHash} loading={status === "loading"} disabled={!selectedFilePath || !isDesktopRuntime}>
                 Generate hashes
               </Button>
               <Button variant="outline" leadingIcon={FolderSearch2} onClick={pickFile} disabled={status === "loading" || !isDesktopRuntime}>

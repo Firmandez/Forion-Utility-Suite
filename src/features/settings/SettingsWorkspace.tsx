@@ -20,7 +20,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Toggle } from "@/components/ui/Toggle";
 import { notify } from "@/components/ui/Toast";
-import { accentPalettes, githubProfileUrl } from "@/services/settings-store";
+import { githubProfileUrl } from "@/services/settings-store";
 import type { AppBootstrapState, ThemeMode } from "@/types/app";
 import { openExternalUrl } from "@/lib/tauri";
 
@@ -55,10 +55,8 @@ export function SettingsWorkspace() {
     settingsState,
     settings,
     themeMode,
-    accentColor,
     defaultOutputFolder,
     setThemeMode,
-    setAccentColor,
     setDefaultOutputFolder,
     updateWindowPreferences,
     resetAppSettings,
@@ -71,7 +69,7 @@ export function SettingsWorkspace() {
     if (!isDesktopRuntime) return;
     
     setCheckingUpdate(true);
-    notify.info("Checking for updates", "Looking for the latest version of Orion...");
+    notify.info("Checking for updates", "Looking for the latest version of Forion...");
     
     try {
       const { check } = await import("@tauri-apps/plugin-updater");
@@ -98,16 +96,16 @@ export function SettingsWorkspace() {
           return;
         }
 
-        notify.success("Update Complete", "Relaunching Orion to apply changes...");
+        notify.success("Update Complete", "Relaunching Forion to apply changes...");
 
         try {
           await relaunch();
         } catch (error) {
           console.error("Failed to relaunch after update:", error);
-          notify.error("Update installed", "Restart Orion manually to finish applying the update.");
+          notify.error("Update installed", "Restart Forion manually to finish applying the update.");
         }
       } else {
-        notify.success("Up to Date", "You are already using the latest version of Orion.");
+        notify.success("Up to Date", "You are already using the latest version of Forion.");
       }
     } catch (error) {
       console.error("Unexpected updater error:", error);
@@ -119,40 +117,40 @@ export function SettingsWorkspace() {
 
   const handleThemeModeChange = async (value: ThemeMode) => {
     await setThemeMode(value);
-    notify.success("Theme updated", `Orion now uses ${value} mode.`);
-  };
-
-  const handleAccentChange = async (value: (typeof accentPalettes)[number]["id"]) => {
-    await setAccentColor(value);
-    notify.success("Accent updated", "Accent color updated successfully.");
+    notify.success("Theme updated", `Forion now uses ${value} mode.`);
   };
 
   const handlePickDefaultFolder = async () => {
     if (!isDesktopRuntime) {
-      notify.info("Open desktop app", "Output folder can only be selected from the Orion desktop app.");
+      notify.info("Open desktop app", "Output folder can only be selected from the Forion desktop app.");
       return;
     }
 
-    const selection = await open({
-      title: "Choose default output folder",
-      multiple: false,
-      directory: true,
-    });
+    try {
+      const selection = await open({
+        title: "Choose default output folder",
+        multiple: false,
+        directory: true,
+      });
 
-    if (typeof selection === "string") {
-      await setDefaultOutputFolder(selection);
-      notify.success("Output folder updated", "This folder will be used as the default output location.");
+      if (typeof selection === "string") {
+        await setDefaultOutputFolder(selection);
+        notify.success("Output folder updated", "This folder will be used as the default output location.");
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not open the folder dialog.";
+      notify.error("Folder selection failed", message);
     }
   };
 
   const handleClearDefaultFolder = async () => {
     await setDefaultOutputFolder("");
-    notify.info("Output folder cleared", "Orion will ask for a destination folder when needed.");
+    notify.info("Output folder cleared", "Forion will ask for a destination folder when needed.");
   };
 
   const handleResetSettings = async () => {
     await resetAppSettings();
-    notify.success("Settings reset", "Orion settings restored to defaults.");
+    notify.success("Settings reset", "Forion settings restored to defaults.");
   };
 
   return (
@@ -162,9 +160,9 @@ export function SettingsWorkspace() {
           <div className="grid gap-3 md:grid-cols-3">
             {Array.from({ length: 3 }).map((_, index) => (
               <div key={index} className="surface-panel-alt p-3">
-                <div className="h-3 w-24 animate-pulse rounded-full bg-white/10" />
-                <div className="mt-3 h-9 w-full animate-pulse rounded-xl bg-white/8" />
-                <div className="mt-3 h-3 w-3/4 animate-pulse rounded-full bg-white/8" />
+                <div className="h-3 w-24 animate-pulse rounded-full bg-(--surface-3)" />
+                <div className="mt-3 h-9 w-full animate-pulse rounded-xl bg-(--surface-3)" />
+                <div className="mt-3 h-3 w-3/4 animate-pulse rounded-full bg-(--surface-3)" />
               </div>
             ))}
           </div>
@@ -172,13 +170,21 @@ export function SettingsWorkspace() {
       ) : (
         <>
           {settingsState.errorMessage ? (
-            <div className="rounded-xl border border-amber-400/18 bg-amber-500/10 p-3">
+            <div
+              className="rounded-xl border p-3"
+              style={{
+                backgroundColor: "var(--status-warn-bg)",
+                borderColor: "var(--status-warn-border)",
+              }}
+            >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex items-start gap-3">
-                  <Info className="mt-0.5 size-4 shrink-0 text-amber-300" />
+                  <Info className="mt-0.5 size-4 shrink-0" style={{ color: "var(--status-warn-text)" }} />
                   <div>
                     <div className="text-sm font-semibold text-(--text-primary)">Settings recovered</div>
-                    <div className="mt-1 text-xs leading-4 text-amber-100/85">{settingsState.errorMessage}</div>
+                    <div className="mt-1 text-xs leading-4" style={{ color: "var(--status-warn-text)" }}>
+                      {settingsState.errorMessage}
+                    </div>
                   </div>
                 </div>
                 <Button variant="outline" size="sm" leadingIcon={RefreshCw} onClick={() => void reloadSettings()}>
@@ -189,50 +195,15 @@ export function SettingsWorkspace() {
           ) : null}
 
           <div className="grid items-start gap-4 xl:grid-cols-[1fr_1fr]">
-            <PageSection title="Appearance" description="Choose Orion's theme and accent color.">
+            <PageSection title="Appearance" description="Choose Forion's light, dark, or system theme.">
               <div className="space-y-3">
                 <Select
                   label="Theme"
-                  hint="Use system, dark, or light mode."
+                  hint="Uses the Forion palette in dark or light mode."
                   options={themeModeOptions}
                   value={themeMode}
                   onChange={(event) => void handleThemeModeChange(event.target.value as ThemeMode)}
                 />
-
-                <div className="space-y-2.5">
-                  <div>
-                    <div className="text-[12px] font-semibold text-(--text-primary)">Accent color</div>
-                    <div className="mt-0.5 text-[11px] text-(--text-muted)">Used for buttons, highlights, and active states.</div>
-                  </div>
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    {accentPalettes.map((palette) => (
-                      <button
-                        key={palette.id}
-                        type="button"
-                        onClick={() => void handleAccentChange(palette.id)}
-                        className={`rounded-lg border p-2.5 text-left transition ${
-                          accentColor === palette.id
-                            ? "border-(--accent-soft) bg-(--accent-surface)"
-                            : "border-(--border-subtle) bg-white/5 hover:border-(--accent-soft) hover:bg-white/8"
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div
-                            className="size-7 rounded-md border"
-                            style={{
-                              background: `linear-gradient(145deg, ${palette.accent}, ${palette.accentStrong})`,
-                              borderColor: palette.accentSoft,
-                            }}
-                          />
-                          <div>
-                            <div className="text-sm font-semibold text-(--text-primary)">{palette.label}</div>
-                            <div className="mt-0.5 text-xs leading-4 text-(--text-secondary)">{palette.description}</div>
-                          </div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
               </div>
             </PageSection>
 
@@ -260,7 +231,7 @@ export function SettingsWorkspace() {
               <div className="space-y-3">
                 <Input
                   label="Default output folder"
-                  hint="If empty, Orion asks during export."
+                  hint="If empty, Forion asks during export."
                   value={defaultOutputFolder}
                   placeholder="No default output folder set."
                   readOnly
@@ -272,7 +243,7 @@ export function SettingsWorkspace() {
           <div className="grid items-start gap-4 xl:grid-cols-[1fr_1fr]">
             <PageSection
               title="Application"
-              description="Basic Orion behavior."
+              description="Basic Forion behavior."
               actions={
                 <Button variant="outline" size="sm" leadingIcon={RefreshCw} onClick={handleResetSettings}>
                   Reset settings
@@ -304,7 +275,7 @@ export function SettingsWorkspace() {
             <PageSection title="About" description="App version and project information.">
               <div className="space-y-3">
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <AboutItem icon={AppWindow} label="App" value="Orion Utility Suite" />
+                  <AboutItem icon={AppWindow} label="App" value="Forion Utility Suite" />
                   <AboutItem icon={Tag} label="Version" value={bootstrap.data.version} />
                   <AboutItem icon={Scale} label="License" value="MIT License" />
                   <AboutItem icon={Cpu} label="Platform" value={bootstrap.data.platformLabel} />
@@ -332,7 +303,7 @@ export function SettingsWorkspace() {
                         window.open(githubProfileUrl, "_blank", "noopener,noreferrer");
                       }
                     }}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-semibold text-(--text-primary) transition hover:border-(--accent-soft) hover:bg-white/5 cursor-pointer"
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[13px] font-semibold text-(--text-primary) transition hover:border-(--border-strong) hover:bg-(--surface-hover)"
                   >
                     <ExternalLink className="size-4" />
                     GitHub
@@ -348,7 +319,7 @@ export function SettingsWorkspace() {
                         window.open(url, "_blank", "noopener,noreferrer");
                       }
                     }}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-semibold text-(--text-primary) transition hover:border-(--accent-soft) hover:bg-white/5 cursor-pointer"
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[13px] font-semibold text-(--text-primary) transition hover:border-(--border-strong) hover:bg-(--surface-hover)"
                   >
                     <ExternalLink className="size-4" />
                     License
@@ -373,13 +344,13 @@ function AboutItem({
   value: string;
 }) {
   return (
-    <div className="rounded-lg border bg-black/10 p-2.5">
+    <div className="rounded-lg border bg-(--surface-inset) p-2.5">
       <div className="flex items-center gap-2.5">
-        <div className="flex size-8 items-center justify-center rounded-lg border bg-(--accent-surface) text-(--accent-strong)">
-          <Icon className="size-4" />
+        <div className="flex size-8 items-center justify-center rounded-lg border border-(--border-strong) bg-(--accent-surface) text-(--accent-text)">
+          <Icon className="size-4" aria-hidden="true" />
         </div>
         <div>
-          <div className="text-[11px] uppercase tracking-[0.08em] text-(--text-muted)">{label}</div>
+          <div className="text-[11px] font-medium text-(--text-muted)">{label}</div>
           <div className="mt-0.5 text-sm font-semibold text-(--text-primary)">{value}</div>
         </div>
       </div>

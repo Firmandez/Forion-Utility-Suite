@@ -16,7 +16,6 @@ import {
 import { toast } from "sonner";
 import {
   defaultAppSettings,
-  getAccentPalette,
   loadSettings,
   mergeAppSettings,
   rememberWindowState,
@@ -31,8 +30,6 @@ import type {
 } from "@/types/app";
 
 interface ShellContextValue {
-  searchQuery: string;
-  setSearchQuery: (value: string) => void;
   settingsState: SettingsState;
   settings: AppSettings;
   themeMode: ThemeMode;
@@ -51,7 +48,6 @@ interface ShellContextValue {
 const ShellContext = createContext<ShellContextValue | null>(null);
 
 export function ShellProvider({ children }: { children: ReactNode }) {
-  const [searchQuery, setSearchQuery] = useState("");
   const [systemTheme, setSystemTheme] = useState<ResolvedThemeMode>(readSystemTheme);
   const [settingsState, setSettingsState] = useState<SettingsState>({
     status: "loading",
@@ -85,10 +81,6 @@ export function ShellProvider({ children }: { children: ReactNode }) {
   }, [resolvedTheme]);
 
   useEffect(() => {
-    applyAccent(settingsState.data.accentColor);
-  }, [settingsState.data.accentColor]);
-
-  useEffect(() => {
     let active = true;
 
     async function hydrateSettings() {
@@ -115,24 +107,26 @@ export function ShellProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!isDesktopRuntime || appliedWindowStateRef.current) {
+    if (!isDesktopRuntime || settingsState.status === "loading" || appliedWindowStateRef.current) {
       return;
     }
 
     const { rememberWindowState, restoreMaximizedWindow, lastWindowState } = settingsState.data.windowPreferences;
+    appliedWindowStateRef.current = true;
 
     if (!rememberWindowState || !lastWindowState) {
-      appliedWindowStateRef.current = true;
       return;
     }
 
-    appliedWindowStateRef.current = true;
-
     void applyWindowState(lastWindowState, restoreMaximizedWindow);
-  }, [isDesktopRuntime, settingsState.data.windowPreferences]);
+  }, [isDesktopRuntime, settingsState.status, settingsState.data.windowPreferences]);
 
   useEffect(() => {
-    if (!isDesktopRuntime || !settingsState.data.windowPreferences.rememberWindowState) {
+    if (
+      !isDesktopRuntime ||
+      settingsState.status === "loading" ||
+      !settingsState.data.windowPreferences.rememberWindowState
+    ) {
       return;
     }
 
@@ -151,8 +145,6 @@ export function ShellProvider({ children }: { children: ReactNode }) {
         void captureWindowState(appWindow);
       }, 320);
     };
-
-    scheduleSave();
 
     void appWindow.onResized(() => {
       scheduleSave();
@@ -186,7 +178,7 @@ export function ShellProvider({ children }: { children: ReactNode }) {
       unlistenResize?.();
       unlistenMove?.();
     };
-  }, [isDesktopRuntime, settingsState.data.windowPreferences.rememberWindowState]);
+  }, [isDesktopRuntime, settingsState.status, settingsState.data.windowPreferences.rememberWindowState]);
 
   const persistSettings = async (nextSettings: AppSettings) => {
     startTransition(() => {
@@ -222,8 +214,6 @@ export function ShellProvider({ children }: { children: ReactNode }) {
 
   const contextValue = useMemo<ShellContextValue>(
     () => ({
-      searchQuery,
-      setSearchQuery,
       settingsState,
       settings: settingsState.data,
       themeMode: settingsState.data.themeMode,
@@ -285,7 +275,7 @@ export function ShellProvider({ children }: { children: ReactNode }) {
         );
       },
     }),
-    [resolvedTheme, searchQuery, settingsState],
+    [resolvedTheme, settingsState],
   );
 
   return (
@@ -317,16 +307,6 @@ function applyTheme(theme: ResolvedThemeMode) {
   document.documentElement.dataset.theme = theme;
 }
 
-function applyAccent(accentColor: AccentColorId) {
-  const palette = getAccentPalette(accentColor);
-  const root = document.documentElement;
-
-  root.style.setProperty("--accent", palette.accent);
-  root.style.setProperty("--accent-strong", palette.accentStrong);
-  root.style.setProperty("--accent-soft", palette.accentSoft);
-  root.style.setProperty("--accent-surface", palette.accentSurface);
-}
-
 async function applyWindowState(
   snapshot: NonNullable<AppSettings["windowPreferences"]["lastWindowState"]>,
   restoreMaximizedWindow: boolean,
@@ -343,7 +323,7 @@ async function applyWindowState(
     await appWindow.setSize(new PhysicalSize(snapshot.width, snapshot.height));
     await appWindow.setPosition(new PhysicalPosition(snapshot.x, snapshot.y));
   } catch (error) {
-    console.warn("Orion window state restore skipped:", error);
+    console.warn("Forion window state restore skipped:", error);
   }
 }
 
@@ -363,6 +343,6 @@ async function captureWindowState(appWindow: ReturnType<typeof getCurrentWindow>
       maximized,
     });
   } catch (error) {
-    console.warn("Orion window state capture skipped:", error);
+    console.warn("Forion window state capture skipped:", error);
   }
 }

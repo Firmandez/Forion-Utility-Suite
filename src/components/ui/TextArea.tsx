@@ -25,7 +25,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
         id={textAreaId}
         ref={ref}
         className={cn(
-          "min-h-[92px] w-full rounded-lg border bg-(--surface-2) px-3 py-2 text-[13px] text-(--text-primary) outline-none transition placeholder:text-(--text-muted) focus:border-(--accent-soft) focus:ring-2 focus:ring-(--accent-surface)",
+          "min-h-[92px] w-full rounded-lg border bg-(--surface-2) px-3 py-2 text-[13px] text-(--text-primary) outline-none transition placeholder:text-(--text-muted) focus:border-(--accent) focus:ring-2 focus:ring-(--accent-soft)",
           className,
         )}
         {...props}

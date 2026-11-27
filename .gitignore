@@ -4,7 +4,7 @@ node_modules/
 # Build outputs
 dist/
 src-tauri/target/
-.orion-build-temp/
+.forion-build-temp/
 *.tsbuildinfo
 pnpm-lock.yaml
 yarn.lock

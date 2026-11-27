@@ -23,12 +23,12 @@ export function HashFileDropZone({
     <div
       className={cn(
         "rounded-lg border border-dashed bg-(--surface-2) p-3 transition",
-        isDragActive ? "border-(--accent-soft) bg-(--accent-surface)" : "hover:border-(--accent-soft) hover:bg-white/5",
+        isDragActive ? "border-(--primary) bg-(--accent-surface)" : "hover:border-(--border-strong) hover:bg-(--surface-hover)",
         disabled && "opacity-70",
       )}
     >
       <div className="mx-auto flex max-w-xl flex-col items-center gap-2.5 text-center">
-        <div className="flex size-9 items-center justify-center rounded-lg border border-(--accent-soft) bg-(--accent-surface) text-(--accent-strong)">
+        <div className="flex size-9 items-center justify-center rounded-lg border border-(--border-strong) bg-(--accent-surface) text-(--accent-text)">
           {isDragActive ? <Upload className="size-4" /> : <HardDriveDownload className="size-4" />}
         </div>
         <div>
@@ -39,9 +39,9 @@ export function HashFileDropZone({
         </div>
 
         {selectedFilePath ? (
-          <div className="w-full rounded-lg border bg-black/10 px-3 py-2.5 text-left">
+          <div className="w-full rounded-lg border bg-(--surface-inset) px-3 py-2.5 text-left">
             <div className="flex items-center gap-3">
-              <FolderOpen className="size-4 shrink-0 text-(--accent-strong)" />
+              <FolderOpen className="size-4 shrink-0 text-(--accent-text)" />
               <div className="min-w-0">
                 <div className="truncate text-sm font-semibold text-(--text-primary)">
                   {selectedFileName ?? "Selected file"}
@@ -51,7 +51,7 @@ export function HashFileDropZone({
             </div>
           </div>
         ) : (
-          <div className="rounded-lg border bg-black/10 px-3 py-2 text-xs leading-4 text-(--text-secondary)">No file selected yet.</div>
+          <div className="rounded-lg border bg-(--surface-inset) px-3 py-2 text-xs leading-4 text-(--text-secondary)">No file selected yet.</div>
         )}
 
         <div className="flex flex-wrap justify-center gap-2">

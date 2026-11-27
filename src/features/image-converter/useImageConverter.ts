@@ -108,48 +108,60 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
 
   const pickImages = useEffectEvent(async () => {
     if (!isDesktopRuntime) {
-      notify.error("Open the desktop app", "File selection is available when Orion is opened as a desktop app.");
+      notify.error("Open the desktop app", "File selection is available when Forion is opened as a desktop app.");
       return;
     }
 
-    const selection = await open({
-      title: "Choose images for batch conversion",
-      multiple: true,
-      directory: false,
-      filters: [
-        {
-          name: "Supported images",
-          extensions: [...SUPPORTED_IMAGE_EXTENSIONS],
-        },
-      ],
-    });
+    try {
+      const selection = await open({
+        title: "Choose images for batch conversion",
+        multiple: true,
+        directory: false,
+        filters: [
+          {
+            name: "Supported images",
+            extensions: [...SUPPORTED_IMAGE_EXTENSIONS],
+          },
+        ],
+      });
 
-    if (Array.isArray(selection) && selection.length > 0) {
-      appendPaths(selection, "picker");
+      if (Array.isArray(selection) && selection.length > 0) {
+        appendPaths(selection, "picker");
+      } else if (typeof selection === "string") {
+        appendPaths([selection], "picker");
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not open image picker.";
+      notify.error("Image selection failed", message);
     }
   });
 
   const pickOutputFolder = useEffectEvent(async () => {
     if (!isDesktopRuntime) {
-      notify.error("Open the desktop app", "Folder selection is available when Orion is opened as a desktop app.");
+      notify.error("Open the desktop app", "Folder selection is available when Forion is opened as a desktop app.");
       return;
     }
 
-    const selection = await open({
-      title: "Choose output folder",
-      multiple: false,
-      directory: true,
-    });
-
-    if (typeof selection === "string") {
-      startTransition(() => {
-        setState((current) => ({
-          ...current,
-          outputFolderPath: selection,
-          errorMessage: undefined,
-        }));
+    try {
+      const selection = await open({
+        title: "Choose output folder",
+        multiple: false,
+        directory: true,
       });
-      notify.success("Output folder selected", "The conversion destination folder has been updated.");
+
+      if (typeof selection === "string") {
+        startTransition(() => {
+          setState((current) => ({
+            ...current,
+            outputFolderPath: selection,
+            errorMessage: undefined,
+          }));
+        });
+        notify.success("Output folder selected", "The conversion destination folder has been updated.");
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not open folder picker.";
+      notify.error("Folder selection failed", message);
     }
   });
 
@@ -270,7 +282,7 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
 
   const runConversion = useEffectEvent(async () => {
     if (!isDesktopRuntime) {
-      notify.error("Open the desktop app", "Image conversion is available when Orion is opened as a desktop app.");
+      notify.error("Open the desktop app", "Image conversion is available when Forion is opened as a desktop app.");
       return;
     }
 

@@ -2,40 +2,80 @@
 
 :root {
   color-scheme: dark;
-  --app-bg: #060b12;
-  --surface-1: rgba(10, 18, 30, 0.78);
-  --surface-2: rgba(16, 27, 44, 0.84);
-  --surface-3: rgba(24, 39, 60, 0.92);
-  --surface-4: rgba(31, 52, 79, 0.96);
-  --border-subtle: rgba(148, 163, 184, 0.14);
-  --border-strong: rgba(103, 232, 249, 0.22);
-  --text-primary: #ecf7ff;
-  --text-secondary: #bfd2e5;
-  --text-muted: #7f95ad;
-  --accent: #4dd8f6;
-  --accent-strong: #18b8da;
-  --accent-soft: rgba(77, 216, 246, 0.34);
-  --accent-surface: rgba(77, 216, 246, 0.14);
+  --app-bg: #080b04;
+  --surface-1: #0e1308;
+  --surface-2: #141b0c;
+  --surface-3: #1c2611;
+  --surface-4: #253317;
+  --surface-hover: rgba(195, 219, 160, 0.08);
+  --surface-inset: rgba(5, 7, 3, 0.72);
+  --border-subtle: rgba(195, 219, 160, 0.14);
+  --border-strong: rgba(195, 219, 160, 0.30);
+  --text-primary: #edf4e1;
+  --text-secondary: #c8d6b4;
+  --text-muted: #8ea178;
+  --primary: #c3dba0;
+  --on-primary: #080b04;
+  --secondary: #307e3c;
+  --on-secondary: #edf4e1;
+  --accent: #4aba6e;
+  --on-accent: #080b04;
+  --accent-text: #c3dba0;
+  --accent-strong: #c3dba0;
+  --accent-soft: rgba(74, 186, 110, 0.45);
+  --accent-surface: rgba(195, 219, 160, 0.12);
+  --status-ok-bg: rgba(16, 185, 129, 0.12);
+  --status-ok-border: rgba(52, 211, 153, 0.30);
+  --status-ok-text: #6ee7b7;
+  --status-warn-bg: rgba(245, 158, 11, 0.12);
+  --status-warn-border: rgba(251, 191, 36, 0.32);
+  --status-warn-text: #fcd34d;
+  --status-danger-bg: rgba(244, 63, 94, 0.12);
+  --status-danger-border: rgba(251, 113, 133, 0.32);
+  --status-danger-text: #fda4af;
+  --status-info-bg: rgba(48, 126, 60, 0.22);
+  --status-info-border: rgba(195, 219, 160, 0.28);
+  --status-info-text: #c3dba0;
   --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Segoe UI Variable", "Aptos", sans-serif;
-  --font-display: "Space Grotesk Variable", "Space Grotesk", "Aptos Display", sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Segoe UI Variable", "Aptos", sans-serif;
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --app-bg: #eff6ff;
-  --surface-1: rgba(255, 255, 255, 0.88);
-  --surface-2: rgba(248, 252, 255, 0.96);
-  --surface-3: rgba(240, 248, 255, 0.98);
-  --surface-4: rgba(228, 241, 255, 1);
-  --border-subtle: rgba(51, 65, 85, 0.1);
-  --border-strong: rgba(14, 116, 144, 0.2);
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #64748b;
-  --accent: #0ea5c6;
-  --accent-strong: #0f7f9d;
-  --accent-soft: rgba(14, 165, 198, 0.28);
-  --accent-surface: rgba(14, 165, 198, 0.12);
+  --app-bg: #f3f8ec;
+  --surface-1: #ffffff;
+  --surface-2: #f7fbf2;
+  --surface-3: #e9f2dd;
+  --surface-4: #d9e8c6;
+  --surface-hover: rgba(8, 11, 4, 0.055);
+  --surface-inset: rgba(8, 11, 4, 0.045);
+  --border-subtle: rgba(8, 11, 4, 0.12);
+  --border-strong: rgba(48, 126, 60, 0.30);
+  --text-primary: #080b04;
+  --text-secondary: #233018;
+  --text-muted: #4a5c39;
+  --primary: #307e3c;
+  --on-primary: #edf4e1;
+  --secondary: #245e2d;
+  --on-secondary: #edf4e1;
+  --accent: #4aba6e;
+  --on-accent: #080b04;
+  --accent-text: #256630;
+  --accent-strong: #307e3c;
+  --accent-soft: rgba(74, 186, 110, 0.42);
+  --accent-surface: rgba(48, 126, 60, 0.10);
+  --status-ok-bg: #ecfdf5;
+  --status-ok-border: #6ee7b7;
+  --status-ok-text: #065f46;
+  --status-warn-bg: #fffbeb;
+  --status-warn-border: #fcd34d;
+  --status-warn-text: #92400e;
+  --status-danger-bg: #fff1f2;
+  --status-danger-border: #fda4af;
+  --status-danger-text: #9f1239;
+  --status-info-bg: #edf6e4;
+  --status-info-border: #8ec58e;
+  --status-info-text: #1e4d26;
 }
 
 @layer base {
@@ -51,11 +91,7 @@
 
   body {
     min-height: 100vh;
-    background:
-      radial-gradient(circle at top left, rgba(24, 184, 218, 0.18), transparent 24%),
-      radial-gradient(circle at top right, rgba(34, 197, 94, 0.08), transparent 18%),
-      radial-gradient(circle at bottom center, rgba(56, 189, 248, 0.12), transparent 22%),
-      var(--app-bg);
+    background: var(--app-bg);
     color: var(--text-primary);
     font-family: var(--font-sans);
     text-rendering: optimizeLegibility;
@@ -73,7 +109,7 @@
   h5,
   h6 {
     font-family: var(--font-display);
-    letter-spacing: 0;
+    letter-spacing: -0.01em;
   }
 
   button,
@@ -83,18 +119,30 @@
     font: inherit;
   }
 
-  input,
-  progress {
-    accent-color: var(--accent-strong);
+  button:not(:disabled),
+  a[href],
+  summary,
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="switch"]:not(:disabled) {
+    cursor: pointer;
   }
 
-  .orion-input[type="password"]::-ms-reveal,
-  .orion-input[type="password"]::-ms-clear {
+  input,
+  progress {
+    accent-color: var(--accent);
+  }
+
+  .forion-input[type="password"]::-ms-reveal,
+  .forion-input[type="password"]::-ms-clear {
     display: none;
   }
 
-  .orion-input[type="password"]::-webkit-credentials-auto-fill-button,
-  .orion-input[type="password"]::-webkit-caps-lock-indicator {
+  .forion-input[type="password"]::-webkit-credentials-auto-fill-button,
+  .forion-input[type="password"]::-webkit-caps-lock-indicator {
     visibility: hidden;
     pointer-events: none;
   }
@@ -110,7 +158,7 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: var(--accent-surface);
+    background: var(--border-strong);
     border-radius: 999px;
   }
 
@@ -121,22 +169,12 @@
 
 @layer components {
   .surface-panel {
-    @apply rounded-xl border backdrop-blur-xl;
+    @apply rounded-xl border;
     background: var(--surface-1);
-    box-shadow: 0 5px 18px rgba(2, 8, 23, 0.16);
   }
 
   .surface-panel-alt {
-    @apply rounded-lg border backdrop-blur-xl;
+    @apply rounded-lg border;
     background: var(--surface-2);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  }
-
-  .app-shell-grid {
-    background-image:
-      linear-gradient(rgba(148, 163, 184, 0.026) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(148, 163, 184, 0.026) 1px, transparent 1px);
-    background-size: 48px 48px;
-    background-position: center center;
   }
 }

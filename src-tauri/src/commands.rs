@@ -187,7 +187,26 @@ pub async fn get_active_wifi_interface() -> Result<Option<ActiveWifiInterface>, 
 
 #[tauri::command]
 pub fn open_external_url(url: String) -> Result<(), AppError> {
-    open::that(&url).map_err(|err| AppError::Message(err.to_string()))
+    let parsed = reqwest::Url::parse(url.trim())
+        .map_err(|_| AppError::Message("Invalid external URL.".into()))?;
+
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err(AppError::Message(
+            "Only http:// and https:// URLs can be opened externally.".into(),
+        ));
+    }
+
+    open::that(parsed.as_str()).map_err(|err| AppError::Message(err.to_string()))
+}
+
+#[tauri::command]
+pub fn open_folder(path: String) -> Result<(), AppError> {
+    let folder = std::path::Path::new(path.trim());
+    if !folder.is_dir() {
+        return Err(AppError::Message("Target folder does not exist.".into()));
+    }
+
+    open::that(folder).map_err(|err| AppError::Message(err.to_string()))
 }
 
 // --- YouTube Downloader (yt-dlp) ---

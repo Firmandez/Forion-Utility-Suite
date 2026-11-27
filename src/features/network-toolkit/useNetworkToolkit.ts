@@ -1,36 +1,39 @@
-import { startTransition, useEffect, useEffectEvent, useState } from "react";
+import { startTransition, useCallback, useEffect, useEffectEvent, useState } from "react";
 import { notify } from "@/components/ui/Toast";
 import { copyText } from "@/lib/clipboard";
 import {
   checkHttpStatus,
   checkPort,
   dnsLookup,
-  getLocalIp,
   pingHost,
   scanSubnet,
   getWifiNetworks,
   getActiveWifiInterface,
 } from "@/lib/tauri";
+import { getCachedLocalIp, getCachedLocalIpSnapshot } from "@/services/system-cache";
 import type { AppBootstrapState } from "@/types/app";
 import type { NetworkToolkitState } from "./network-toolkit.types";
 import { parsePortInput } from "./network-toolkit.utils";
 
 export function useNetworkToolkit(bootstrap: AppBootstrapState) {
   const isDesktopRuntime = bootstrap.source === "rust";
-  const [state, setState] = useState<NetworkToolkitState>({
-    localIp: { status: "idle" },
-    dnsDomain: "example.com",
-    dns: { status: "idle" },
-    pingHost: "example.com",
-    ping: { status: "idle" },
-    portHost: "example.com",
-    portValue: "443",
-    port: { status: "idle" },
-    httpUrl: "https://example.com",
-    http: { status: "idle" },
-    subnet: { status: "idle" },
-    wifiNetworks: { status: "idle" },
-    activeWifi: { status: "idle" },
+  const [state, setState] = useState<NetworkToolkitState>(() => {
+    const cachedIp = getCachedLocalIpSnapshot();
+    return {
+      localIp: cachedIp ? { status: "ready", data: cachedIp } : { status: "idle" },
+      dnsDomain: "example.com",
+      dns: { status: "idle" },
+      pingHost: "example.com",
+      ping: { status: "idle" },
+      portHost: "example.com",
+      portValue: "443",
+      port: { status: "idle" },
+      httpUrl: "https://example.com",
+      http: { status: "idle" },
+      subnet: { status: "idle" },
+      wifiNetworks: { status: "idle" },
+      activeWifi: { status: "idle" },
+    };
   });
 
   const copyDiagnostic = useEffectEvent(async (label: string, content: string) => {
@@ -48,20 +51,22 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
     }
   });
 
-  async function loadLocalIp() {
+  const loadLocalIp = useCallback(async (forceRefresh = false) => {
     if (!isDesktopRuntime) {
       return;
     }
 
-    startTransition(() => {
-      setState((current) => ({
-        ...current,
-        localIp: { status: "loading" },
-      }));
-    });
+    if (forceRefresh || !getCachedLocalIpSnapshot()) {
+      startTransition(() => {
+        setState((current) => ({
+          ...current,
+          localIp: { status: "loading" },
+        }));
+      });
+    }
 
     try {
-      const result = await getLocalIp();
+      const result = await getCachedLocalIp(forceRefresh);
       startTransition(() => {
         setState((current) => ({
           ...current,
@@ -78,7 +83,7 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
       });
       notify.error("Failed to fetch local IP", message);
     }
-  }
+  }, [isDesktopRuntime]);
 
   const runDnsLookup = useEffectEvent(async () => {
     const domain = state.dnsDomain.trim();
@@ -89,7 +94,7 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
     }
 
     if (!isDesktopRuntime) {
-      notify.error("Open the desktop app", "DNS lookup is available when Orion is opened as a desktop app.");
+      notify.error("Open the desktop app", "DNS lookup is available when Forion is opened as a desktop app.");
       return;
     }
 
@@ -130,7 +135,7 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
     }
 
     if (!isDesktopRuntime) {
-      notify.error("Open the desktop app", "Ping is available when Orion is opened as a desktop app.");
+      notify.error("Open the desktop app", "Ping is available when Forion is opened as a desktop app.");
       return;
     }
 
@@ -177,7 +182,7 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
     }
 
     if (!isDesktopRuntime) {
-      notify.error("Open the desktop app", "Port Checker is available when Orion is opened as a desktop app.");
+      notify.error("Open the desktop app", "Port Checker is available when Forion is opened as a desktop app.");
       return;
     }
 
@@ -218,7 +223,7 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
     }
 
     if (!isDesktopRuntime) {
-      notify.error("Open the desktop app", "HTTP Checker is available when Orion is opened as a desktop app.");
+      notify.error("Open the desktop app", "HTTP Checker is available when Forion is opened as a desktop app.");
       return;
     }
 
@@ -250,32 +255,17 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
     }
   });
 
-  const runSubnetScan = useEffectEvent(async () => {
+  const runSubnetScan = useCallback(async () => {
     if (!isDesktopRuntime) {
       startTransition(() => {
         setState((current) => ({
           ...current,
-          subnet: { status: "loading" },
+          subnet: {
+            status: "error",
+            errorMessage: "Subnet scanning requires local ARP/socket access in the Forion desktop app.",
+          },
         }));
       });
-      await new Promise((resolve) => setTimeout(resolve, 1200));
-      const mockSubnet = {
-        subnet: "192.168.1.0/24",
-        localIp: "192.168.1.10",
-        devices: [
-          { ip: "192.168.1.1", mac: "04:18:B6:33:44:55", deviceType: "Gateway", vendor: "Ubiquiti", hostname: "router.local", isAlive: true },
-          { ip: "192.168.1.10", mac: "Local Loopback", deviceType: "Local PC", vendor: "Self", hostname: "localhost", isAlive: true },
-          { ip: "192.168.1.15", mac: "04:D4:C4:AA:BB:CC", deviceType: "Dynamic", vendor: "Samsung", hostname: "galaxy-s24.local", isAlive: true },
-          { ip: "192.168.1.100", mac: "80:7A:BF:99:88:77", deviceType: "Dynamic", vendor: "Raspberry Pi", hostname: "pi-hole.local", isAlive: true },
-        ]
-      };
-      startTransition(() => {
-        setState((current) => ({
-          ...current,
-          subnet: { status: "ready", data: mockSubnet },
-        }));
-      });
-      notify.success("Subnet scan completed", "Discovered 4 active devices in simulated browser environment.");
       return;
     }
 
@@ -305,68 +295,18 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
       });
       notify.error("Subnet scan failed", message);
     }
-  });
+  }, [isDesktopRuntime]);
 
-  const loadWifiNetworks = useEffectEvent(async () => {
+  const loadWifiNetworks = useCallback(async () => {
     if (!isDesktopRuntime) {
+      const message = "Wi-Fi scanning requires native adapter access in the Forion desktop app.";
       startTransition(() => {
         setState((current) => ({
           ...current,
-          wifiNetworks: { status: "loading" },
-          activeWifi: { status: "loading" },
+          wifiNetworks: { status: "error", errorMessage: message },
+          activeWifi: { status: "error", errorMessage: message },
         }));
       });
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      const mockWifi = [
-        {
-          ssid: "Orion-HighSpeed-5G",
-          authentication: "WPA2-Personal",
-          encryption: "CCMP",
-          signal: 95,
-          band: "5 GHz",
-          bssids: [{ bssid: "04:18:B6:AA:BB:CC", signal: 95, channel: 44, frequency: "5 GHz", vendor: "Ubiquiti" }]
-        },
-        {
-          ssid: "Firmandez-Home",
-          authentication: "WPA3-Personal",
-          encryption: "CCMP",
-          signal: 88,
-          band: "Mixed",
-          bssids: [
-            { bssid: "18:E8:29:11:22:33", signal: 82, channel: 6, frequency: "2.4 GHz", vendor: "Ubiquiti" },
-            { bssid: "18:E8:29:44:55:66", signal: 88, channel: 149, frequency: "5 GHz", vendor: "Ubiquiti" }
-          ]
-        },
-        {
-          ssid: "Starbucks-Free-WiFi",
-          authentication: "Open",
-          encryption: "None",
-          signal: 62,
-          band: "2.4 GHz",
-          bssids: [{ bssid: "50:2F:9B:AA:DD:EE", signal: 62, channel: 1, frequency: "2.4 GHz", vendor: "TP-Link" }]
-        }
-      ];
-      const mockActive = {
-        name: "Wi-Fi 0",
-        description: "Intel(R) Wi-Fi 6E AX211 160MHz",
-        mac: "AA:BB:CC:11:22:33",
-        state: "connected",
-        ssid: "Orion-HighSpeed-5G",
-        bssid: "04:18:B6:AA:BB:CC",
-        signal: 95,
-        channel: 44,
-        receiveRate: 1201,
-        transmitRate: 1201,
-        vendor: "Ubiquiti"
-      };
-      startTransition(() => {
-        setState((current) => ({
-          ...current,
-          wifiNetworks: { status: "ready", data: mockWifi },
-          activeWifi: { status: "ready", data: mockActive },
-        }));
-      });
-      notify.success("Wi-Fi scan finished", "Discovered 3 networks in simulated browser environment.");
       return;
     }
 
@@ -400,30 +340,10 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
       });
       notify.error("Wi-Fi scan failed", message);
     }
-  });
+  }, [isDesktopRuntime]);
 
-  const refreshActiveWifi = useEffectEvent(async () => {
+  const refreshActiveWifi = useCallback(async () => {
     if (!isDesktopRuntime) {
-      // In browser demo mode, fluctuate the mock active Wi-Fi signal slightly (e.g. +/- 3%)
-      // to make the real-time SVG chart look animated and alive.
-      setState((current) => {
-        if (current.activeWifi.status === "ready" && current.activeWifi.data) {
-          const currentSignal = current.activeWifi.data.signal;
-          const delta = Math.floor(Math.random() * 7) - 3;
-          const nextSignal = Math.max(30, Math.min(100, currentSignal + delta));
-          return {
-            ...current,
-            activeWifi: {
-              ...current.activeWifi,
-              data: {
-                ...current.activeWifi.data,
-                signal: nextSignal,
-              },
-            },
-          };
-        }
-        return current;
-      });
       return;
     }
 
@@ -438,15 +358,15 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
     } catch {
       // Silently fail to ensure background polling doesn't display intrusive errors
     }
-  });
+  }, [isDesktopRuntime]);
 
   useEffect(() => {
     if (!isDesktopRuntime) {
       return;
     }
 
-    void loadLocalIp();
-  }, [isDesktopRuntime]);
+    void loadLocalIp(false);
+  }, [isDesktopRuntime, loadLocalIp]);
 
   return {
     ...state,
@@ -477,13 +397,13 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
         httpUrl: value,
       })),
     copyDiagnostic: (label: string, content: string) => void copyDiagnostic(label, content),
-    loadLocalIp: () => void loadLocalIp(),
+    loadLocalIp,
     runDnsLookup: () => void runDnsLookup(),
     runPingHost: () => void runPingHost(),
     runPortCheck: () => void runPortCheck(),
     runHttpStatusCheck: () => void runHttpStatusCheck(),
-    runSubnetScan: () => void runSubnetScan(),
-    loadWifiNetworks: () => void loadWifiNetworks(),
-    refreshActiveWifi: () => void refreshActiveWifi(),
+    runSubnetScan,
+    loadWifiNetworks,
+    refreshActiveWifi,
   };
 }

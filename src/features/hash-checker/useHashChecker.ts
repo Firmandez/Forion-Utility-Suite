@@ -53,18 +53,23 @@ export function useHashChecker(bootstrap: AppBootstrapState) {
 
   const pickFile = useEffectEvent(async () => {
     if (!isDesktopRuntime) {
-      notify.error("Open the desktop app", "File selection is available when Orion is opened as a desktop app.");
+      notify.error("Open the desktop app", "File selection is available when Forion is opened as a desktop app.");
       return;
     }
 
-    const selection = await open({
-      title: "Choose file for hashing",
-      multiple: false,
-      directory: false,
-    });
+    try {
+      const selection = await open({
+        title: "Choose file for hashing",
+        multiple: false,
+        directory: false,
+      });
 
-    if (typeof selection === "string") {
-      applySelectedFile(selection, "picker");
+      if (typeof selection === "string") {
+        applySelectedFile(selection, "picker");
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not open file picker.";
+      notify.error("File selection failed", message);
     }
   });
 
@@ -98,7 +103,7 @@ export function useHashChecker(bootstrap: AppBootstrapState) {
     }
 
     if (!isDesktopRuntime) {
-      notify.error("Open the desktop app", "Hash Checker is available when Orion is opened as a desktop app.");
+      notify.error("Open the desktop app", "Hash Checker is available when Forion is opened as a desktop app.");
       return;
     }
 

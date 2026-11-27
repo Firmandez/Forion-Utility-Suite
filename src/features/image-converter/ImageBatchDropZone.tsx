@@ -27,12 +27,19 @@ export function ImageBatchDropZone({
       <div
         className={cn(
           "rounded-lg border border-dashed bg-(--surface-2) p-3 transition",
-          isDragActive ? "border-emerald-400/55 bg-emerald-500/10" : "hover:border-emerald-400/30 hover:bg-white/5",
+          isDragActive ? "border-(--primary) bg-(--accent-surface)" : "hover:border-(--border-strong) hover:bg-(--surface-hover)",
           disabled && "pointer-events-none opacity-70",
         )}
       >
         <div className="mx-auto flex max-w-2xl flex-col items-center gap-2.5 text-center">
-          <div className="flex size-9 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-300">
+          <div
+            className="flex size-9 items-center justify-center rounded-lg border"
+            style={{
+              backgroundColor: "var(--status-ok-bg)",
+              borderColor: "var(--status-ok-border)",
+              color: "var(--status-ok-text)",
+            }}
+          >
             <ImageUp className="size-4" />
           </div>
           <div>
@@ -64,7 +71,14 @@ export function ImageBatchDropZone({
                 <div className="mt-1 break-all font-mono text-[12px] leading-5 text-(--text-muted)">
                   {truncateMiddle(file.path, 36, 18)}
                 </div>
-                <div className="mt-1.5 inline-flex rounded-full border border-emerald-400/18 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] uppercase tracking-[0.08em] text-emerald-200">
+                <div
+                  className="mt-1.5 inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-wider"
+                  style={{
+                    backgroundColor: "var(--status-ok-bg)",
+                    borderColor: "var(--status-ok-border)",
+                    color: "var(--status-ok-text)",
+                  }}
+                >
                   {file.extension.toUpperCase()}
                 </div>
               </div>
@@ -74,7 +88,7 @@ export function ImageBatchDropZone({
                 aria-label={`Remove ${file.fileName}`}
                 onClick={() => onRemove(file.path)}
                 disabled={disabled}
-                className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border bg-black/10 text-(--text-secondary) transition hover:border-rose-400/30 hover:text-rose-200 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border bg-(--surface-inset) text-(--text-secondary) transition hover:border-(--border-strong) hover:text-(--text-primary) disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <X className="size-4" />
               </button>

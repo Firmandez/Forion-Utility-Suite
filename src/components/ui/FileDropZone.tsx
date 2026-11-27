@@ -38,8 +38,8 @@ export function FileDropZone({
       <div
         {...getRootProps()}
         className={cn(
-          "group rounded-lg border border-dashed bg-(--surface-2) p-3 text-center transition outline-none",
-          isDragActive ? "border-(--accent-soft) bg-(--accent-surface)" : "hover:border-(--accent-soft) hover:bg-white/5",
+          "group cursor-pointer rounded-lg border border-dashed bg-(--surface-2) p-3 text-center transition outline-none focus-visible:ring-2 focus-visible:ring-(--accent)",
+          isDragActive ? "border-(--primary) bg-(--accent-surface)" : "hover:border-(--border-strong) hover:bg-(--surface-hover)",
         )}
       >
         <input {...getInputProps()} />

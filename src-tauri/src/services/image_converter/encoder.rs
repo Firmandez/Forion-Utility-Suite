@@ -132,7 +132,7 @@ mod tests {
     #[test]
     fn standard_encoders_create_decodable_files() {
         let directory =
-            std::env::temp_dir().join(format!("orion-encoder-tests-{}", uuid::Uuid::new_v4()));
+            std::env::temp_dir().join(format!("forion-encoder-tests-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&directory).expect("temporary directory should be created");
         let image = DynamicImage::new_rgba8(4, 3);
 

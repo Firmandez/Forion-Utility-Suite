@@ -94,8 +94,8 @@ export function JwtDecoderPanel({ className }: JwtDecoderPanelProps) {
 
 function StatPill({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border bg-white/5 p-2.5">
-      <div className="text-xs uppercase tracking-widest text-(--text-muted)">{label}</div>
+    <div className="rounded-lg border bg-(--surface-inset) p-2.5">
+      <div className="text-xs font-medium text-(--text-muted)">{label}</div>
       <div className="mt-2 text-sm font-semibold text-(--text-primary)">{value}</div>
     </div>
   );
@@ -111,19 +111,34 @@ function JwtNotice({
   description: string;
 }) {
   const Icon = tone === "success" ? CheckCircle2 : CircleAlert;
-  const toneClassName =
+  const noticeStyle =
     tone === "success"
-      ? "border-emerald-400/18 bg-emerald-500/10 text-(--text-secondary)"
+      ? {
+          backgroundColor: "var(--status-ok-bg)",
+          borderColor: "var(--status-ok-border)",
+          color: "var(--text-secondary)",
+        }
       : tone === "error"
-        ? "border-rose-400/18 bg-rose-500/10 text-rose-100/90"
-        : "border-(--border-subtle) bg-white/5 text-(--text-secondary)";
+        ? {
+            backgroundColor: "var(--status-danger-bg)",
+            borderColor: "var(--status-danger-border)",
+            color: "var(--status-danger-text)",
+          }
+        : undefined;
+  const iconColor =
+    tone === "success"
+      ? "var(--status-ok-text)"
+      : tone === "error"
+        ? "var(--status-danger-text)"
+        : "var(--accent-text)";
 
   return (
-    <div className={`rounded-lg border p-3 ${toneClassName}`}>
+    <div
+      style={noticeStyle}
+      className={`rounded-lg border p-3 ${tone === "idle" ? "border-(--border-subtle) bg-(--surface-2) text-(--text-secondary)" : ""}`}
+    >
       <div className="flex items-start gap-3">
-        <Icon
-          className={`mt-0.5 size-5 shrink-0 ${tone === "success" ? "text-emerald-300" : tone === "error" ? "text-rose-300" : "text-(--accent-strong)"}`}
-        />
+        <Icon className="mt-0.5 size-5 shrink-0" style={{ color: iconColor }} />
         <div>
           <div className="text-sm font-semibold text-(--text-primary)">{title}</div>
           <div className="mt-1 text-xs leading-4">{description}</div>

@@ -1,5 +1,5 @@
 mod app;
-mod file_io;
+pub mod file_io;
 mod hash;
 mod image_converter;
 mod local_ip;

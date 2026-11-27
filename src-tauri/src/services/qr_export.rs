@@ -72,7 +72,7 @@ mod tests {
 
     #[tokio::test]
     async fn save_qr_export_writes_decoded_bytes() {
-        let temp_dir = env::temp_dir().join(format!("orion-qr-export-{}", Uuid::new_v4()));
+        let temp_dir = env::temp_dir().join(format!("forion-qr-export-{}", Uuid::new_v4()));
         let output_path = temp_dir.join("sample.svg");
         let svg = b"<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>";
 

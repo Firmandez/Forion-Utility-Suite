@@ -72,7 +72,7 @@ fn resolve_ffmpeg_path(app_handle: &tauri::AppHandle) -> PathBuf {
 }
 
 fn temporary_png_path() -> PathBuf {
-    std::env::temp_dir().join(format!("orion-avif-input-{}.png", Uuid::new_v4()))
+    std::env::temp_dir().join(format!("forion-avif-input-{}.png", Uuid::new_v4()))
 }
 
 #[cfg(test)]

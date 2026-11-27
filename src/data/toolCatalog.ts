@@ -114,7 +114,7 @@ export const settingsTool: ToolDefinition = {
   id: "settings",
   path: "/settings",
   title: "Settings",
-  description: "Customize appearance, output folder, app preferences, and Orion info.",
+  description: "Customize appearance, output folder, app preferences, and Forion info.",
   summary: "App settings that auto-save and are easy to change anytime.",
   category: "System",
   status: "Ready",

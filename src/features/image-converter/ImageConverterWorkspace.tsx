@@ -1,11 +1,11 @@
 import {
-  FolderOutput,
-  FolderSearch2,
+  ArrowRightLeft,
+  FolderOpen,
   Gauge,
-  Sparkles,
 } from "lucide-react";
 import { useOutletContext } from "react-router-dom";
 import { useShell } from "@/app/providers/ShellProvider";
+import { DesktopOnlyBanner } from "@/components/common/DesktopOnlyBanner";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorBanner } from "@/components/common/ErrorBanner";
 import { PageSection } from "@/components/common/PageSection";
@@ -80,6 +80,8 @@ export function ImageConverterWorkspace() {
 
   return (
     <div className="space-y-4">
+      {!isDesktopRuntime && <DesktopOnlyBanner featureName="Image Converter" />}
+
       <div className="grid items-start gap-4 xl:grid-cols-[1fr_1fr]">
         <PageSection
           title="Image Queue"
@@ -99,24 +101,32 @@ export function ImageConverterWorkspace() {
         <PageSection
           title="Conversion Settings"
           description="Set output, format, quality, resize, and compression."
-          actions={
-            <Button variant="outline" leadingIcon={FolderSearch2} onClick={pickOutputFolder} disabled={!isDesktopRuntime || status === "loading"}>
-              {outputFolderSource === "default" ? "Choose custom folder" : "Choose output folder"}
-            </Button>
-          }
         >
           <div className="space-y-3">
-            <Input
-              label="Output folder"
-              hint={
-                outputFolderSource === "default"
-                  ? "Using the Settings default. Choose a folder to override."
-                  : "Converted files are saved here."
-              }
-              placeholder="Choose output folder..."
-              value={outputFolderPath ?? ""}
-              readOnly
-            />
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="min-w-0 flex-1">
+                <Input
+                  label="Output folder"
+                  hint={
+                    outputFolderSource === "default"
+                      ? "Using the Settings default. Browse to override."
+                      : "Converted files are saved here."
+                  }
+                  placeholder="Choose output folder..."
+                  value={outputFolderPath ?? ""}
+                  readOnly
+                />
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                leadingIcon={FolderOpen}
+                onClick={pickOutputFolder}
+                disabled={!isDesktopRuntime || status === "loading"}
+              >
+                Browse
+              </Button>
+            </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <Select
@@ -175,20 +185,12 @@ export function ImageConverterWorkspace() {
 
             <div className="flex flex-wrap gap-2">
               <Button
-                leadingIcon={Sparkles}
+                leadingIcon={ArrowRightLeft}
                 onClick={runConversion}
                 loading={status === "loading"}
                 disabled={!isDesktopRuntime}
               >
                 Run conversion
-              </Button>
-              <Button
-                variant="secondary"
-                leadingIcon={FolderOutput}
-                onClick={pickOutputFolder}
-                disabled={!isDesktopRuntime || status === "loading"}
-              >
-                Change output folder
               </Button>
             </div>
           </div>

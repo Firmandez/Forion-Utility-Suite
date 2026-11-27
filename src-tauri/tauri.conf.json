@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Orion Utility Suite",
-  "version": "0.7.3",
-  "identifier": "com.firmandez.orionutilitysuite",
+  "productName": "Forion Utility Suite",
+  "version": "0.8.0",
+  "identifier": "com.firmandez.forionutilitysuite",
   "build": {
     "beforeDevCommand": "npm run dev",
     "beforeBuildCommand": "npm run build",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Orion Utility Suite",
+        "title": "Forion Utility Suite",
         "width": 1480,
         "height": 920,
         "minWidth": 1120,
@@ -40,13 +40,13 @@
       "resources/tools/yt-dlp/*"
     ],
     "shortDescription": "Offline-first desktop utility suite for everyday local workflows.",
-    "longDescription": "Orion Utility Suite is a cross-platform offline-first desktop workspace by Firmandez for QR generation, image conversion, PDF tools, hashing, text utilities, network diagnostics, and developer helpers."
+    "longDescription": "Forion Utility Suite is a cross-platform offline-first desktop workspace by Firmandez for QR generation, image conversion, PDF tools, hashing, text utilities, network diagnostics, and developer helpers."
   },
   "plugins": {
     "updater": {
       "active": true,
       "endpoints": [
-        "https://raw.githubusercontent.com/Firmandez/Orion-Utility-Suite/main/updater/update.json"
+        "https://raw.githubusercontent.com/Firmandez/Forion-Utility-Suite/main/updater/update.json"
       ],
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJDQTQxMTZEQ0U1NjZBNUEKUldSYWFsYk9iUkdrdkwzcVlQMzZMWks3SmhvSVlOYTZ6MzhSUEFQbkZ4dUR5L1N0UDNadDMxQnYK"
     }

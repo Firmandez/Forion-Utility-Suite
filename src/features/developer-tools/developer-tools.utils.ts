@@ -164,6 +164,8 @@ export function testRegexPattern(pattern: string, flags: string, sourceText: str
     const expression = new RegExp(trimmedPattern, normalizedFlagsResult.flags);
     const matches: RegexMatchDetail[] = [];
     const multiMatchMode = normalizedFlagsResult.flags.includes("g") || normalizedFlagsResult.flags.includes("y");
+    const maxMatches = 500;
+    let truncated = false;
 
     if (multiMatchMode) {
       let nextMatch: RegExpExecArray | null;
@@ -171,8 +173,14 @@ export function testRegexPattern(pattern: string, flags: string, sourceText: str
       while ((nextMatch = expression.exec(sourceText)) !== null) {
         matches.push(buildRegexMatchDetail(nextMatch, matches.length + 1));
 
+        if (matches.length >= maxMatches) {
+          truncated = true;
+          break;
+        }
+
         if (nextMatch[0] === "") {
-          expression.lastIndex += 1;
+          const codePoint = sourceText.codePointAt(expression.lastIndex);
+          expression.lastIndex += codePoint !== undefined && codePoint > 0xffff ? 2 : 1;
         }
       }
     } else {
@@ -187,7 +195,11 @@ export function testRegexPattern(pattern: string, flags: string, sourceText: str
       state: "ready",
       usedFlags: normalizedFlagsResult.flags || "(none)",
       searchMode: multiMatchMode ? "Multi-match scan" : "Single-match scan",
-      summary: matches.length > 0 ? `${matches.length} matches found.` : "No matches found.",
+      summary: truncated
+        ? `Showing first ${maxMatches} matches.`
+        : matches.length > 0
+          ? `${matches.length} matches found.`
+          : "No matches found.",
       matches,
       copyValue: JSON.stringify(
         {

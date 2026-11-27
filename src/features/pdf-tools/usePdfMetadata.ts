@@ -55,12 +55,20 @@ export function usePdfMetadata(isDesktopRuntime: boolean, defaultOutputFolder?: 
       return;
     }
 
-    const selection = await open({
-      title: "Choose a PDF to read metadata",
-      multiple: false,
-      directory: false,
-      filters: [{ name: "PDF documents", extensions: ["pdf"] }],
-    });
+    let selection: string | null = null;
+
+    try {
+      selection = await open({
+        title: "Choose a PDF to read metadata",
+        multiple: false,
+        directory: false,
+        filters: [{ name: "PDF documents", extensions: ["pdf"] }],
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not open PDF file picker.";
+      notify.error("File selection failed", message);
+      return;
+    }
 
     if (typeof selection !== "string") return;
 
@@ -260,17 +268,22 @@ export function usePdfMetadata(isDesktopRuntime: boolean, defaultOutputFolder?: 
       return;
     }
 
-    const selection = await open({
-      title: "Choose output folder for metadata operations",
-      multiple: false,
-      directory: true,
-    });
-
-    if (typeof selection === "string") {
-      startTransition(() => {
-        setState((current) => ({ ...current, outputFolderPath: selection }));
+    try {
+      const selection = await open({
+        title: "Choose output folder for metadata operations",
+        multiple: false,
+        directory: true,
       });
-      notify.success("Output folder selected", "Metadata output folder updated.");
+
+      if (typeof selection === "string") {
+        startTransition(() => {
+          setState((current) => ({ ...current, outputFolderPath: selection }));
+        });
+        notify.success("Output folder selected", "Metadata output folder updated.");
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not open folder picker.";
+      notify.error("Folder selection failed", message);
     }
   });
 

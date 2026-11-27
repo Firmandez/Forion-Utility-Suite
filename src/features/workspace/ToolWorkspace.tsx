@@ -1,4 +1,4 @@
-import { CircleDashed, RefreshCw, Sparkles } from "lucide-react";
+import { CircleDashed, Play, RefreshCw } from "lucide-react";
 import { startTransition, useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -139,7 +139,7 @@ export function ToolWorkspace({
             onFilesChange={setFiles}
           />
           <div className="flex flex-wrap gap-2">
-            <Button onClick={handleRun} loading={isRunning} leadingIcon={Sparkles}>
+            <Button onClick={handleRun} loading={isRunning} leadingIcon={Play}>
               {actionLabel}
             </Button>
             <Button variant="outline" onClick={handleReset} leadingIcon={RefreshCw}>

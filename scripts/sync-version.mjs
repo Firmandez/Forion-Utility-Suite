@@ -20,7 +20,7 @@ await syncCargoToml(appVersion);
 await syncTauriConfig(appVersion);
 await syncGeneratedFrontendVersion(appVersion);
 
-console.log(`Synced Orion version to ${appVersion}`);
+console.log(`Synced Forion version to ${appVersion}`);
 
 async function syncPackageLock(version) {
   const packageLock = JSON.parse(await readFile(packageLockPath, "utf8"));

@@ -107,7 +107,7 @@ export function PdfMetadataPanel() {
           {filePath ? (
             <div className="space-y-2.5">
               <div className="flex items-start gap-3 rounded-lg border bg-(--surface-2) px-3 py-2.5">
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-violet-500/12 text-violet-300">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-(--border-strong) bg-(--accent-surface) text-(--accent-text)">
                   <FileText className="size-4" />
                 </div>
                 <div className="min-w-0">
@@ -222,9 +222,15 @@ export function PdfMetadataPanel() {
           {errorMessage ? <ErrorBanner title="Metadata operation failed" message={errorMessage} /> : null}
 
           {lastSavedPath ? (
-            <div className="flex items-center gap-3 rounded-lg border border-emerald-400/20 bg-emerald-500/8 px-3 py-2.5">
+            <div
+              className="flex items-center gap-3 rounded-lg border px-3 py-2.5"
+              style={{
+                backgroundColor: "var(--status-ok-bg)",
+                borderColor: "var(--status-ok-border)",
+              }}
+            >
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold uppercase tracking-[0.08em] text-emerald-300">Last saved</div>
+                <div className="text-xs font-semibold" style={{ color: "var(--status-ok-text)" }}>Last saved</div>
                 <div className="mt-1 break-all font-mono text-[12px] leading-4 text-(--text-secondary)">
                   {lastSavedPath}
                 </div>

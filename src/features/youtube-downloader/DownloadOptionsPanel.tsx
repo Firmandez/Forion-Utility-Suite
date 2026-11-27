@@ -1,4 +1,4 @@
-import { FolderOpen } from "lucide-react";
+import { Download, FolderOpen, RotateCcw, Square } from "lucide-react";
 import { PageSection } from "@/components/common/PageSection";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -16,14 +16,24 @@ interface DownloadOptionsPanelProps {
   videoFormat: VideoContainer;
   audioFormat: AudioContainer;
   outputFolder: string;
+  outputFolderSource?: "custom" | "default" | "unset";
+  canUseDefaultFolder?: boolean;
   filenameTemplate: string;
   disabled: boolean;
+  isDownloading: boolean;
+  isCompleted: boolean;
+  canDownload: boolean;
+  outputPath: string | null;
   onDownloadTypeChange: (value: DownloadType) => void;
   onVideoQualityChange: (value: VideoQuality) => void;
   onVideoFormatChange: (value: VideoContainer) => void;
   onAudioFormatChange: (value: AudioContainer) => void;
   onFilenameTemplateChange: (value: string) => void;
   onPickFolder: () => void;
+  onUseDefaultFolder?: () => void;
+  onStartDownload: () => void;
+  onCancelDownload: () => void;
+  onOpenOutputFolder: () => void;
 }
 
 const downloadTypeOptions = [
@@ -37,14 +47,24 @@ export function DownloadOptionsPanel({
   videoFormat,
   audioFormat,
   outputFolder,
+  outputFolderSource,
+  canUseDefaultFolder = false,
   filenameTemplate,
   disabled,
+  isDownloading,
+  isCompleted,
+  canDownload,
+  outputPath,
   onDownloadTypeChange,
   onVideoQualityChange,
   onVideoFormatChange,
   onAudioFormatChange,
   onFilenameTemplateChange,
   onPickFolder,
+  onUseDefaultFolder,
+  onStartDownload,
+  onCancelDownload,
+  onOpenOutputFolder,
 }: DownloadOptionsPanelProps) {
   return (
     <PageSection title="Download Options" description="Configure format, quality, and output settings.">
@@ -86,16 +106,24 @@ export function DownloadOptionsPanel({
           )}
         </div>
 
-        <div className="flex items-end gap-2">
+        <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-0 flex-1">
             <Input
               label="Output folder"
+              hint={
+                outputFolderSource === "default"
+                  ? "Using default output folder from Settings."
+                  : outputFolderSource === "custom"
+                    ? "Using custom output folder for this session."
+                    : "Choose where downloaded files are saved."
+              }
               placeholder="Select output folder..."
               value={outputFolder}
               readOnly
             />
           </div>
           <Button
+            type="button"
             variant="secondary"
             leadingIcon={FolderOpen}
             onClick={onPickFolder}
@@ -103,6 +131,17 @@ export function DownloadOptionsPanel({
           >
             Browse
           </Button>
+          {canUseDefaultFolder && onUseDefaultFolder ? (
+            <Button
+              type="button"
+              variant="outline"
+              leadingIcon={RotateCcw}
+              onClick={onUseDefaultFolder}
+              disabled={disabled}
+            >
+              Use default
+            </Button>
+          ) : null}
         </div>
 
         <Input
@@ -113,6 +152,29 @@ export function DownloadOptionsPanel({
           onChange={(e) => onFilenameTemplateChange(e.target.value)}
           disabled={disabled}
         />
+
+        <div className="flex flex-wrap items-center gap-2 border-t border-(--border-subtle) pt-3">
+          {isDownloading ? (
+            <Button type="button" variant="secondary" leadingIcon={Square} onClick={onCancelDownload}>
+              Cancel Download
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              leadingIcon={Download}
+              onClick={onStartDownload}
+              disabled={!canDownload}
+            >
+              Start Download
+            </Button>
+          )}
+
+          {isCompleted && outputPath ? (
+            <Button type="button" variant="outline" leadingIcon={FolderOpen} onClick={onOpenOutputFolder}>
+              Open Output Folder
+            </Button>
+          ) : null}
+        </div>
       </div>
     </PageSection>
   );

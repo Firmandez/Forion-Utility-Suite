@@ -95,24 +95,31 @@ export function UuidGeneratorPanel({ className }: UuidGeneratorPanelProps) {
       }
     >
       {uuidResult.errorMessage ? (
-        <div className="rounded-xl border border-rose-400/18 bg-rose-500/10 p-3 text-sm leading-5 text-rose-100/90">
+        <div
+          className="rounded-xl border p-3 text-sm leading-5"
+          style={{
+            backgroundColor: "var(--status-danger-bg)",
+            borderColor: "var(--status-danger-border)",
+            color: "var(--status-danger-text)",
+          }}
+        >
           {uuidResult.errorMessage}
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="rounded-lg border bg-black/10 p-3">
-            <div className="text-xs uppercase tracking-widest text-(--text-muted)">Active UUID</div>
+          <div className="rounded-lg border bg-(--surface-inset) p-3">
+            <div className="text-xs font-medium text-(--text-muted)">Active UUID</div>
             <div className="mt-2 break-all font-mono text-sm text-(--text-primary)">
               {uuidResult.value?.value ?? "No UUID has been generated yet."}
             </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-lg border bg-white/5 p-2.5">
-              <div className="text-xs uppercase tracking-widest text-(--text-muted)">Version</div>
+            <div className="rounded-lg border bg-(--surface-inset) p-2.5">
+              <div className="text-xs font-medium text-(--text-muted)">Version</div>
               <div className="mt-2 text-sm font-semibold text-(--text-primary)">UUID v4</div>
             </div>
-            <div className="rounded-lg border bg-white/5 p-2.5">
-              <div className="text-xs uppercase tracking-widest text-(--text-muted)">Source</div>
+            <div className="rounded-lg border bg-(--surface-inset) p-2.5">
+              <div className="text-xs font-medium text-(--text-muted)">Source</div>
               <div className="mt-2 text-sm font-semibold text-(--text-primary)">
                 {uuidResult.value?.source === "randomUUID" ? "crypto.randomUUID()" : uuidResult.value?.source === "getRandomValues" ? "crypto.getRandomValues()" : "Unavailable"}
               </div>

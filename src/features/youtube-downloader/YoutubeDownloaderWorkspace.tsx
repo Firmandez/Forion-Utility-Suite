@@ -1,15 +1,14 @@
 import {
-  Download,
   Link,
   Search,
-  Square,
-  FolderOpen,
   RotateCcw,
   RefreshCw,
   AlertTriangle,
   Info,
 } from "lucide-react";
 import { useOutletContext } from "react-router-dom";
+import { useShell } from "@/app/providers/ShellProvider";
+import { DesktopOnlyBanner } from "@/components/common/DesktopOnlyBanner";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorBanner } from "@/components/common/ErrorBanner";
 import { PageSection } from "@/components/common/PageSection";
@@ -24,17 +23,20 @@ import { isValidUrl } from "./youtube-downloader.utils";
 
 export function YoutubeDownloaderWorkspace() {
   const bootstrap = useOutletContext<AppBootstrapState>();
-  const dl = useYoutubeDownloader(bootstrap);
+  const { defaultOutputFolder } = useShell();
+  const dl = useYoutubeDownloader(bootstrap, defaultOutputFolder);
 
   const isAnalyzing = dl.status === "analyzing";
   const isDownloading = dl.status === "downloading";
   const isCompleted = dl.status === "completed";
   const isBusy = isAnalyzing || isDownloading;
-  const canAnalyze = isValidUrl(dl.url) && !isBusy && dl.availability?.ytdlpAvailable;
-  const canDownload = dl.videoInfo && dl.outputFolder && !isBusy && dl.availability?.ytdlpAvailable;
+  const canAnalyze = isValidUrl(dl.url) && !isBusy && Boolean(dl.availability?.ytdlpAvailable);
+  const canDownload = Boolean(dl.videoInfo && dl.outputFolder && !isBusy && dl.availability?.ytdlpAvailable);
 
   return (
     <div className="space-y-4">
+      {!dl.isDesktopRuntime && <DesktopOnlyBanner featureName="YouTube Downloader" />}
+
       {/* Availability warnings */}
       {dl.availability && !dl.availability.ytdlpAvailable && (
         <ErrorBanner
@@ -45,12 +47,18 @@ export function YoutubeDownloaderWorkspace() {
       )}
 
       {dl.availability?.ytdlpAvailable && !dl.availability.ffmpegAvailable && (
-        <div className="rounded-xl border border-amber-400/18 bg-amber-500/10 p-3">
+        <div
+          className="rounded-xl border p-3"
+          style={{
+            backgroundColor: "var(--status-warn-bg)",
+            borderColor: "var(--status-warn-border)",
+          }}
+        >
           <div className="flex items-start gap-3">
-            <Info className="mt-0.5 size-5 shrink-0 text-amber-300" />
+            <Info className="mt-0.5 size-5 shrink-0" style={{ color: "var(--status-warn-text)" }} />
             <div>
               <div className="text-sm font-semibold text-(--text-primary)">ffmpeg not found</div>
-              <div className="mt-1 text-sm leading-5 text-amber-100/90">
+              <div className="mt-1 text-sm leading-5" style={{ color: "var(--status-warn-text)" }}>
                 ffmpeg was not found. Some video merge or audio conversion features may not work.
               </div>
             </div>
@@ -90,7 +98,15 @@ export function YoutubeDownloaderWorkspace() {
         {/* Left column: URL + Options */}
         <div className="space-y-4">
           <PageSection title="URL Input" description="Paste a video URL and analyze it.">
-            <div className="space-y-3">
+            <form
+              className="space-y-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (canAnalyze) {
+                  dl.analyzeUrl();
+                }
+              }}
+            >
               <Input
                 label="Video URL"
                 placeholder="https://www.youtube.com/watch?v=..."
@@ -102,23 +118,23 @@ export function YoutubeDownloaderWorkspace() {
 
               <div className="flex flex-wrap gap-2">
                 <Button
+                  type="submit"
                   leadingIcon={Search}
-                  onClick={dl.analyzeUrl}
                   loading={isAnalyzing}
                   disabled={!canAnalyze}
                 >
                   Analyze URL
                 </Button>
                 {dl.videoInfo && !isDownloading && (
-                  <Button variant="outline" leadingIcon={RotateCcw} onClick={dl.resetState}>
+                  <Button type="button" variant="outline" leadingIcon={RotateCcw} onClick={dl.resetState}>
                     Reset
                   </Button>
                 )}
               </div>
-            </div>
+            </form>
           </PageSection>
 
-          {/* Download options – only show after analysis */}
+          {/* Download options - only show after analysis */}
           {dl.videoInfo && (
             <DownloadOptionsPanel
               downloadType={dl.downloadType}
@@ -126,14 +142,24 @@ export function YoutubeDownloaderWorkspace() {
               videoFormat={dl.videoFormat}
               audioFormat={dl.audioFormat}
               outputFolder={dl.outputFolder}
+              outputFolderSource={dl.outputFolderSource}
+              canUseDefaultFolder={dl.canUseDefaultFolder}
               filenameTemplate={dl.filenameTemplate}
               disabled={isDownloading}
+              isDownloading={isDownloading}
+              isCompleted={isCompleted}
+              canDownload={canDownload}
+              outputPath={dl.outputPath}
               onDownloadTypeChange={dl.setDownloadType}
               onVideoQualityChange={dl.setVideoQuality}
               onVideoFormatChange={dl.setVideoFormat}
               onAudioFormatChange={dl.setAudioFormat}
               onFilenameTemplateChange={dl.setFilenameTemplate}
               onPickFolder={dl.pickOutputFolder}
+              onUseDefaultFolder={dl.useDefaultOutputFolder}
+              onStartDownload={dl.startDownload}
+              onCancelDownload={dl.cancelDownload}
+              onOpenOutputFolder={dl.openOutputFolder}
             />
           )}
         </div>
@@ -172,33 +198,6 @@ export function YoutubeDownloaderWorkspace() {
           )}
         </div>
       </div>
-
-      {/* Download controls */}
-      {dl.videoInfo && (
-        <PageSection title="Download Controls">
-          <div className="flex flex-wrap items-center gap-2">
-            {isDownloading ? (
-              <Button variant="secondary" leadingIcon={Square} onClick={dl.cancelDownload}>
-                Cancel Download
-              </Button>
-            ) : (
-              <Button
-                leadingIcon={Download}
-                onClick={dl.startDownload}
-                disabled={!canDownload}
-              >
-                Start Download
-              </Button>
-            )}
-
-            {isCompleted && dl.outputPath && (
-              <Button variant="outline" leadingIcon={FolderOpen} onClick={dl.openOutputFolder}>
-                Open Output Folder
-              </Button>
-            )}
-          </div>
-        </PageSection>
-      )}
 
       {/* Legal disclaimer */}
       <p className="text-center text-[11px] leading-4 text-(--text-muted)">

@@ -1,15 +1,14 @@
 import {
   ClipboardCopy,
   FileText,
-  FolderOutput,
-  FolderSearch2,
+  FolderOpen,
   Gauge,
   Layers,
-  Sparkles,
 } from "lucide-react";
 import { useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { useShell } from "@/app/providers/ShellProvider";
+import { DesktopOnlyBanner } from "@/components/common/DesktopOnlyBanner";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorBanner } from "@/components/common/ErrorBanner";
 import { PageSection } from "@/components/common/PageSection";
@@ -84,6 +83,8 @@ export function PdfToolsWorkspace() {
 
   return (
     <div className="space-y-4">
+      {!isDesktopRuntime && <DesktopOnlyBanner featureName="PDF Tools" />}
+
       <CompactTabs items={pdfWorkspaceModes} value={workspaceMode} onChange={setWorkspaceMode} />
 
       {workspaceMode === "metadata" ? (
@@ -108,16 +109,6 @@ export function PdfToolsWorkspace() {
             <PageSection
               title="Operation Settings"
               description="Choose the operation, output folder, and filename."
-              actions={
-                <Button
-                  variant="outline"
-                  leadingIcon={FolderSearch2}
-                  onClick={pickOutputFolder}
-                  disabled={!isDesktopRuntime || status === "loading"}
-                >
-                  {outputFolderSource === "default" ? "Choose custom folder" : "Choose output folder"}
-                </Button>
-              }
             >
               <div className="space-y-3">
                 <Select
@@ -128,17 +119,30 @@ export function PdfToolsWorkspace() {
                   onChange={(event) => setOperation(event.target.value as PdfToolOperation)}
                 />
 
-                <Input
-                  label="Output folder"
-                  hint={
-                    outputFolderSource === "default"
-                      ? "Using the Settings default. Choose a folder to override this run."
-                      : "Used for this operation's results."
-                  }
-                  placeholder="Choose output folder..."
-                  value={outputFolderPath ?? ""}
-                  readOnly
-                />
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="min-w-0 flex-1">
+                    <Input
+                      label="Output folder"
+                      hint={
+                        outputFolderSource === "default"
+                          ? "Using the Settings default. Browse to override this run."
+                          : "Used for this operation's results."
+                      }
+                      placeholder="Choose output folder..."
+                      value={outputFolderPath ?? ""}
+                      readOnly
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    leadingIcon={FolderOpen}
+                    onClick={pickOutputFolder}
+                    disabled={!isDesktopRuntime || status === "loading"}
+                  >
+                    Browse
+                  </Button>
+                </div>
 
                 {operation === "merge" || operation === "image-to-pdf" ? (
                   <Input
@@ -158,7 +162,7 @@ export function PdfToolsWorkspace() {
                   readOnly
                 />
 
-                <div className="rounded-xl border bg-black/10 p-3 text-sm leading-5 text-(--text-secondary)">
+                <div className="rounded-xl border bg-(--surface-inset) p-3 text-sm leading-5 text-(--text-secondary)">
                   Accepted:{" "}
                   <span className="font-mono text-(--text-primary)">
                     {getAcceptedExtensions(operation).join(", ").toUpperCase()}
@@ -167,20 +171,12 @@ export function PdfToolsWorkspace() {
 
                 <div className="flex flex-wrap gap-3">
                   <Button
-                    leadingIcon={Sparkles}
+                    leadingIcon={Layers}
                     onClick={runOperation}
                     loading={status === "loading"}
                     disabled={!isDesktopRuntime}
                   >
                     Run PDF operation
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    leadingIcon={FolderOutput}
-                    onClick={pickOutputFolder}
-                    disabled={!isDesktopRuntime || status === "loading"}
-                  >
-                    Change output folder
                   </Button>
                 </div>
               </div>

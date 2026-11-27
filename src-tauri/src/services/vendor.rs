@@ -188,28 +188,33 @@ pub(super) fn lookup_vendor(mac: &str) -> String {
 
     static OUI_DATABASE: OnceLock<HashMap<String, String>> = OnceLock::new();
 
-    let normalized: String = mac.replace(&[':', '-'][..], "").to_ascii_lowercase();
-
-    if normalized.len() < 6 {
-        return "Unknown".to_string();
-    }
+    let trimmed = mac.trim();
+    let lower = trimmed.to_ascii_lowercase();
 
     // Explicit protection for local loopback / active system references
-    if normalized.contains("loopback") || normalized == "self" {
+    if lower.contains("loopback") || lower == "self" {
         return "Self".to_string();
+    }
+
+    let hex_only: String = lower
+        .chars()
+        .filter(|ch| ch.is_ascii_hexdigit())
+        .collect();
+
+    if hex_only.len() < 6 {
+        return "Unknown".to_string();
     }
 
     // Check if it is a locally administered / randomized Private MAC address.
     // By IEEE networking standards, randomized unicast MACs always end their first byte
     // with binary '10', meaning the second character of the MAC string is '2', '6', 'a', or 'e'.
-    if normalized.len() >= 2 {
-        let second_char = normalized.chars().nth(1).unwrap_or('0');
-        if second_char == '2' || second_char == '6' || second_char == 'a' || second_char == 'e' {
+    if let Some(second_char) = hex_only.chars().nth(1) {
+        if matches!(second_char, '2' | '6' | 'a' | 'e') {
             return "Private MAC (Randomized)".to_string();
         }
     }
 
-    let prefix = &normalized[0..6];
+    let prefix = &hex_only[0..6];
 
     let db = OUI_DATABASE.get_or_init(|| {
         let mut map = HashMap::new();
@@ -233,6 +238,9 @@ pub(super) fn lookup_vendor(mac: &str) -> String {
                         .to_ascii_lowercase();
                     let vendor = parts[1].trim().to_string();
                     if !oui.is_empty() && !vendor.is_empty() {
+                        if vendor.eq_ignore_ascii_case("private") && map.contains_key(&oui) {
+                            continue;
+                        }
                         map.insert(oui, to_title_case(&vendor));
                     }
                 }
@@ -246,5 +254,17 @@ pub(super) fn lookup_vendor(mac: &str) -> String {
         vendor.clone()
     } else {
         "Unknown".to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lookup_vendor_handles_non_ascii_without_panicking() {
+        assert_eq!(lookup_vendor("αβγδεζηθ"), "Unknown");
+        assert_eq!(lookup_vendor("04:18:B6:11:22:33"), "Ubiquiti");
+        assert_eq!(lookup_vendor("02:11:22:33:44:55"), "Private MAC (Randomized)");
     }
 }

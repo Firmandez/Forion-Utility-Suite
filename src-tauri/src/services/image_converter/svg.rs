@@ -63,7 +63,7 @@ mod tests {
     #[test]
     fn svg_input_is_rasterized_and_limited_to_2048_pixels() {
         let path =
-            std::env::temp_dir().join(format!("orion-svg-test-{}.svg", uuid::Uuid::new_v4()));
+            std::env::temp_dir().join(format!("forion-svg-test-{}.svg", uuid::Uuid::new_v4()));
         fs::write(
             &path,
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="4096" height="1024"><rect width="4096" height="1024" fill="red"/></svg>"#,

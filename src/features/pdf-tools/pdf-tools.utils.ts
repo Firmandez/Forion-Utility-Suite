@@ -54,7 +54,7 @@ export function getQueueDescription(operation: PdfToolOperation) {
     case "merge":
       return "Add two or more PDFs to merge them into one new document.";
     case "split":
-      return "Choose one source PDF, then Orion will split it into one file per page.";
+      return "Choose one source PDF, then Forion will split it into one file per page.";
     case "image-to-pdf":
       return "Add multiple images to compose a multi-page PDF.";
     case "pdf-to-images":

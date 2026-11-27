@@ -28,11 +28,11 @@ import type {
 } from "@/types/app";
 
 export const fallbackBootstrap: AppBootstrapPayload = {
-  appName: "Orion Utility Suite",
+  appName: "Forion Utility Suite",
   version: appVersion,
   backendMode: "Limited mode",
   platformLabel: "Browser mode",
-  runtimeStatus: "Orion ready",
+  runtimeStatus: "Forion ready",
   offlineReady: true,
   modules: [
     { id: "qr-generator", title: "QR Generator", area: "QR Tools", status: "Ready" },
@@ -129,6 +129,10 @@ export async function getActiveWifiInterface() {
 
 export async function openExternalUrl(url: string) {
   return invoke<void>("open_external_url", { url });
+}
+
+export async function openFolder(path: string) {
+  return invoke<void>("open_folder", { path });
 }
 
 // --- YouTube Downloader (yt-dlp) ---
