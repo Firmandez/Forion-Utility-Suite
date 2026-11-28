@@ -1,10 +1,10 @@
 {
   "version": "0.8.0",
   "notes": "Rebrand to Forion Utility Suite, refresh green palette & icons, improve YouTube Downloader & UI responsiveness, and fix Wi-Fi/PDF reliability.",
-  "pub_date": "2026-11-27T05:00:00Z",
+  "pub_date": "2026-11-28T13:20:00Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSYWFsYk9iUkdrdkU4STJ5ZjZGUTJudkNKcWpONmVTdEpwTTF6TWxFVEdmZE9Ya2pzT01LWEw5d2lQMWsweFY0SDJ4WG1pUXl6cXA3YUxhemxZWHlNcEk4QkdDUzdleUFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1ODcwOTkxCWZpbGU6Rm9yaW9uIFV0aWxpdHkgU3VpdGVfMC44LjBfeDY0LXNldHVwLmV4ZQpCc3JyMjM5cUlmZDFoaERSdU5Yd0xFY2xZaFkyR29NZ1FkRTJmaGUva0FKQmpYbVFEcFozam45cDg5ekUwczJKY2tYVmtiV2doZFg5b0hjTzRhZ0FEZz09Cg==",
       "url": "https://github.com/Firmandez/Forion-Utility-Suite/releases/download/v0.8.0/Forion.Utility.Suite_0.8.0_x64-setup.exe"
     }
   }
