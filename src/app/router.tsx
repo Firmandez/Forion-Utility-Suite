@@ -3,26 +3,33 @@ import { createHashRouter } from "react-router-dom";
 import { RouteErrorState } from "@/components/common/RouteErrorState";
 import { AppLayout } from "@/components/layout/AppLayout";
 import DashboardPage from "@/pages/DashboardPage";
-import DeveloperToolsPage from "@/pages/DeveloperToolsPage";
 import HashCheckerPage from "@/pages/HashCheckerPage";
 import ImageConverterPage from "@/pages/ImageConverterPage";
-import NetworkToolkitPage from "@/pages/NetworkToolkitPage";
-import PDFToolsPage from "@/pages/PDFToolsPage";
 import SettingsPage from "@/pages/SettingsPage";
 import TextUtilitiesPage from "@/pages/TextUtilitiesPage";
 import YouTubeDownloaderPage from "@/pages/YouTubeDownloaderPage";
 import type { RouteHandle } from "@/types/navigation";
 
 const loadQrGeneratorPage = () => import("@/pages/QRGeneratorPage");
-const QRGeneratorPage = lazy(loadQrGeneratorPage);
+const loadNetworkToolkitPage = () => import("@/pages/NetworkToolkitPage");
+const loadPdfToolsPage = () => import("@/pages/PDFToolsPage");
+const loadDeveloperToolsPage = () => import("@/pages/DeveloperToolsPage");
 
-// Preload heavy QR module during idle time so navigating to it feels instant.
+const QRGeneratorPage = lazy(loadQrGeneratorPage);
+const NetworkToolkitPage = lazy(loadNetworkToolkitPage);
+const PDFToolsPage = lazy(loadPdfToolsPage);
+const DeveloperToolsPage = lazy(loadDeveloperToolsPage);
+
+// Preload heavier feature modules during idle time so route switching stays instant.
 if (typeof window !== "undefined") {
   const scheduleIdle =
     window.requestIdleCallback ??
     ((cb: () => void) => window.setTimeout(cb, 800));
   scheduleIdle(() => {
     void loadQrGeneratorPage();
+    void loadNetworkToolkitPage();
+    void loadPdfToolsPage();
+    void loadDeveloperToolsPage();
   });
 }
 
@@ -78,7 +85,7 @@ export const router = createHashRouter([
       },
       {
         path: "pdf-tools",
-        element: <PDFToolsPage />,
+        element: withSuspense(<PDFToolsPage />),
         handle: handle(
           "PDF Tools",
           "Merge, split, and create PDFs from local images.",
@@ -102,7 +109,7 @@ export const router = createHashRouter([
       },
       {
         path: "network-toolkit",
-        element: <NetworkToolkitPage />,
+        element: withSuspense(<NetworkToolkitPage />),
         handle: handle(
           "Network Toolkit",
           "Check local IP, DNS, ping, ports, and HTTP status.",
@@ -110,7 +117,7 @@ export const router = createHashRouter([
       },
       {
         path: "developer-tools",
-        element: <DeveloperToolsPage />,
+        element: withSuspense(<DeveloperToolsPage />),
         handle: handle(
           "Advanced Tools",
           "Tools for UUIDs, timestamps, regex, JWTs, and color conversion.",

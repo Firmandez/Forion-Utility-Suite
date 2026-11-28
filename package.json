@@ -1,7 +1,7 @@
 {
   "name": "forion-utility-suite",
   "private": true,
-  "version": "0.8.0",
+  "version": "0.8.1",
   "author": "Firmandez",
   "license": "MIT",
   "homepage": "https://github.com/Firmandez",
@@ -23,14 +23,12 @@
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.1.1",
-    "@fontsource-variable/space-grotesk": "^5.1.1",
     "@tauri-apps/api": "^2.11.0",
     "@tauri-apps/plugin-dialog": "^2.7.1",
     "@tauri-apps/plugin-process": "^2.3.1",
     "@tauri-apps/plugin-store": "^2.4.3",
     "@tauri-apps/plugin-updater": "^2.10.1",
     "clsx": "^2.1.1",
-    "framer-motion": "^12.15.0",
     "lucide-react": "^0.511.0",
     "qr-code-styling": "^1.9.2",
     "react": "^19.0.0",

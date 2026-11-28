@@ -35,11 +35,11 @@ function formatUpdaterErrorMessage(error: unknown) {
   const normalized = rawMessage.toLowerCase();
 
   if (normalized.includes("404") || normalized.includes("not found")) {
-    return "The update file was found, but the installer URL returned 404. Check updater/update.json and the GitHub release asset name.";
+    return "The update manifest (latest.json) or installer asset returned 404. Check the published GitHub Release assets.";
   }
 
   if (normalized.includes("signature") || normalized.includes("verify") || normalized.includes("pubkey")) {
-    return "The updater could not verify the installer signature. Make sure update.json uses the .sig from the exact release asset.";
+    return "The updater could not verify the installer signature against latest.json. Ensure the GitHub Release .sig matches the configured public key.";
   }
 
   if (normalized.includes("network") || normalized.includes("connection") || normalized.includes("dns") || normalized.includes("timed out")) {

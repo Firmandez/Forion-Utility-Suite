@@ -35,5 +35,29 @@ export default defineConfig({
     emptyOutDir: true,
     minify: !process.env.TAURI_ENV_DEBUG ? "oxc" : false,
     sourcemap: !!process.env.TAURI_ENV_DEBUG,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: "vendor-react",
+              test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/,
+            },
+            {
+              name: "vendor-tauri",
+              test: /node_modules[\\/]@tauri-apps[\\/]/,
+            },
+            {
+              name: "vendor-icons",
+              test: /node_modules[\\/]lucide-react[\\/]/,
+            },
+            {
+              name: "vendor-ui",
+              test: /node_modules[\\/](sonner|clsx|react-dropzone)[\\/]/,
+            },
+          ],
+        },
+      },
+    },
   },
 });

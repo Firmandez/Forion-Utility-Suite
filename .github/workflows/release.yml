@@ -112,6 +112,25 @@ jobs:
           releaseDraft: true # Menghasilkan rilis sebagai DRAFT di GitHub agar Anda bisa meninjau sebelum dipublikasikan
           prerelease: false
 
+      - name: Verify updater artifacts on draft release
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = (Get-Content ./package.json | ConvertFrom-Json).version
+          $assets = gh release view "v$version" --json assets --jq '.assets[].name'
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to query release v$version via gh CLI."
+          }
+          Write-Host "Release v$version assets:"
+          $assets | ForEach-Object { Write-Host "  - $_" }
+          if (-not ($assets -contains "latest.json")) {
+            throw "Missing latest.json updater manifest in GitHub Release v$version."
+          }
+          if (-not ($assets | Where-Object { $_ -like "*.sig" })) {
+            throw "Missing .sig signature asset in GitHub Release v$version."
+          }
+
       - name: Rename and upload portable binary
         shell: pwsh
         run: |

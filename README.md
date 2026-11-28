@@ -18,7 +18,7 @@
 
 Forion Utility Suite is a cross-platform, offline-first desktop utility app for Windows, Linux, and macOS. Built with React, TypeScript, Tauri v2, and Rust, core workflows run locally without requiring Node.js/Express, PHP/Laravel, or cloud APIs at runtime.
 
-Current project version: **0.8.0**.
+Current project version: **0.8.1**.
 
 ### Active Modules & Features
 
@@ -199,7 +199,7 @@ The Tauri updater is enabled in `src-tauri/tauri.conf.json` with:
 - `createUpdaterArtifacts: true`
 - `tauri-plugin-updater`
 - `tauri-plugin-process` for relaunching after install
-- Update endpoint: `https://raw.githubusercontent.com/Firmandez/Forion-Utility-Suite/main/updater/update.json`
+- Update endpoint: `https://github.com/Firmandez/Forion-Utility-Suite/releases/latest/download/latest.json`
 - Frontend check/update flow in `src/features/settings/SettingsWorkspace.tsx`
 - Permissions in `src-tauri/capabilities/default.json`
 
@@ -217,14 +217,12 @@ Release flow:
 
 1. Update the version in `package.json`.
 2. Run `npm run sync:version`.
-3. Commit the version changes.
+3. Commit and push the version changes to `main`.
 4. Run `npm run git:tag` to create and push `v<version>`, which triggers `.github/workflows/release.yml`.
-5. Wait for the draft GitHub Release to build the installer and `.sig` signature.
-6. Update `updater/update.json` with the current version, publish date, installer URL, and exact `.sig` contents.
-7. Commit and push the updated `updater/update.json`.
-8. Publish the GitHub Release once the installer and updater metadata match.
+5. Wait for CI to finish creating the draft GitHub Release with the NSIS installer, `.sig` file, `latest.json` updater manifest, and portable `.zip`.
+6. Review the release notes in the draft GitHub Release, then click **Publish release** so `/releases/latest/download/latest.json` automatically serves the new release.
 
-Important: `updater/update.json` must match the released installer. If its signature is still a placeholder or its URL points to an older tag, the updater metadata is not ready for production use.
+Legacy note: `updater/update.json` is retained only for older `<= v0.8.0` builds that still point to `raw.githubusercontent.com/.../updater/update.json`. New releases (`v0.8.1+`) use `latest.json` generated automatically by `tauri-action` without extra manual commits.
 
 ---
 
@@ -273,7 +271,7 @@ Keep these files intact when building or distributing Forion. The app checks bun
 
 Forion Utility Suite adalah aplikasi desktop *cross-platform* dan *offline-first* untuk Windows, Linux, dan macOS. Dibangun dengan React, TypeScript, Tauri v2, dan Rust agar alur kerja utama berjalan lokal tanpa bergantung pada Node.js/Express, PHP/Laravel, atau API cloud saat runtime.
 
-Versi proyek saat ini: **0.8.0**.
+Versi proyek saat ini: **0.8.1**.
 
 ### Modul & Fitur Aktif
 
@@ -454,7 +452,7 @@ Updater Tauri aktif di `src-tauri/tauri.conf.json` dengan:
 - `createUpdaterArtifacts: true`
 - `tauri-plugin-updater`
 - `tauri-plugin-process` untuk relaunch setelah install
-- Endpoint update: `https://raw.githubusercontent.com/Firmandez/Forion-Utility-Suite/main/updater/update.json`
+- Endpoint update: `https://github.com/Firmandez/Forion-Utility-Suite/releases/latest/download/latest.json`
 - Alur check/update frontend di `src/features/settings/SettingsWorkspace.tsx`
 - Permission di `src-tauri/capabilities/default.json`
 
@@ -472,14 +470,12 @@ Alur rilis:
 
 1. Ubah versi di `package.json`.
 2. Jalankan `npm run sync:version`.
-3. Commit perubahan versi.
+3. Commit dan push perubahan versi ke `main`.
 4. Jalankan `npm run git:tag` untuk membuat dan push `v<version>`, yang akan memicu `.github/workflows/release.yml`.
-5. Tunggu draft GitHub Release membuat installer dan signature `.sig`.
-6. Perbarui `updater/update.json` dengan versi, tanggal rilis, URL installer, dan isi `.sig` yang sesuai.
-7. Commit dan push `updater/update.json` terbaru.
-8. Publish GitHub Release setelah installer dan metadata updater sesuai.
+5. Tunggu CI selesai membuat draft GitHub Release berisi installer NSIS, file `.sig`, manifest `latest.json`, serta ZIP portable.
+6. Tinjau catatan rilis di draft GitHub Release, lalu klik **Publish release** agar endpoint `/releases/latest/download/latest.json` otomatis melayani versi terbaru.
 
-Penting: `updater/update.json` harus cocok dengan installer yang dirilis. Jika signature masih placeholder, atau URL masih mengarah ke tag lama, metadata updater belum siap dipakai di produksi.
+Catatan kompatibilitas: `updater/update.json` dipertahankan hanya sebagai fallback legacy untuk build lama (`<= v0.8.0`). Mulai `v0.8.1+`, `latest.json` dihasilkan otomatis oleh `tauri-action` tanpa commit tambahan.
 
 ---
 
