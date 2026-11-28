@@ -1,11 +1,11 @@
 {
-  "version": "0.8.0",
-  "notes": "Rebrand to Forion Utility Suite, refresh green palette & icons, improve YouTube Downloader & UI responsiveness, and fix Wi-Fi/PDF reliability.",
-  "pub_date": "2026-11-28T13:20:00Z",
+  "version": "0.8.1",
+  "notes": "Automate latest.json updater endpoint, optimize frontend bundle splitting, and add CI verification workflow.",
+  "pub_date": "2026-11-28T15:44:00Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSYWFsYk9iUkdrdkU4STJ5ZjZGUTJudkNKcWpONmVTdEpwTTF6TWxFVEdmZE9Ya2pzT01LWEw5d2lQMWsweFY0SDJ4WG1pUXl6cXA3YUxhemxZWHlNcEk4QkdDUzdleUFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1ODcwOTkxCWZpbGU6Rm9yaW9uIFV0aWxpdHkgU3VpdGVfMC44LjBfeDY0LXNldHVwLmV4ZQpCc3JyMjM5cUlmZDFoaERSdU5Yd0xFY2xZaFkyR29NZ1FkRTJmaGUva0FKQmpYbVFEcFozam45cDg5ekUwczJKY2tYVmtiV2doZFg5b0hjTzRhZ0FEZz09Cg==",
-      "url": "https://github.com/Firmandez/Forion-Utility-Suite/releases/download/v0.8.0/Forion.Utility.Suite_0.8.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSYWFsYk9iUkdrdk1vSGZzYW5VcHA5Wkcxb04zcENhUnZNdElWeDlsK0pJbzBhY2FuK3JJYkJDYkN0N1ZaQmR2NEsxczNqNEMzdDZBak1ocUdoSWMzT0VnQzhZcHJ4d2drPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1ODc3ODY1CWZpbGU6Rm9yaW9uIFV0aWxpdHkgU3VpdGVfMC44LjFfeDY0LXNldHVwLmV4ZQpacGJ0YTZQc25hVXIwSE5DUnBvNklXRXhBdWoyMzlDV1lGTjNGS2lSRnU5OW0wUkRZdkVtNWU5WTJ4bHRWN0drbzhKL0ZuM2E1VVZUTWRzaHFCQldCdz09Cg==",
+      "url": "https://github.com/Firmandez/Forion-Utility-Suite/releases/download/v0.8.1/Forion.Utility.Suite_0.8.1_x64-setup.exe"
     }
   }
 }
