@@ -21,11 +21,9 @@ src-tauri/resources/pdfium/**/*.tar
 src-tauri/resources/pdfium/**/*.tar.gz
 src-tauri/resources/pdfium/**/*.zip
 
-# Bundled native tools (downloaded in CI, not committed)
+# Bundled native tools (yt-dlp/ffmpeg downloaded in CI; keep libheif tracked)
 src-tauri/resources/tools/*
 !src-tauri/resources/tools/libheif/
-src-tauri/resources/tools/libheif/*
-!src-tauri/resources/tools/libheif/README.md
 
 # OS and editor files
 .DS_Store

@@ -1,4 +1,12 @@
+<p align="center">
+  <img src="src/assets/forion-logo.png" alt="Forion Utility Suite logo" width="84" height="84" />
+</p>
+
 <h1 align="center">Forion Utility Suite</h1>
+
+<p align="center">
+  Offline-first desktop utility suite for files, media, PDFs, text, and network diagnostics.
+</p>
 
 <p align="center">
   <a href="#-english">🇺🇸 English</a> | <a href="#-bahasa-indonesia">🇮🇩 Bahasa Indonesia</a>
@@ -8,33 +16,34 @@
 
 ## 🇺🇸 English
 
-Forion Utility Suite is a cross-platform, offline-first desktop utility app for Windows, Linux, and macOS. The app uses React, TypeScript, Tauri v2, and Rust so core workflows can run locally without Node.js/Express, PHP/Laravel, or cloud API dependencies at runtime.
+Forion Utility Suite is a cross-platform, offline-first desktop utility app for Windows, Linux, and macOS. Built with React, TypeScript, Tauri v2, and Rust, core workflows run locally without requiring Node.js/Express, PHP/Laravel, or cloud APIs at runtime.
 
 Current project version: **0.8.0**.
 
-### 🚀 Active Modules & Features
+### Active Modules & Features
 
-- **Dashboard & Diagnostics**: Shows OS details, CPU architecture, local IP data, gateway status, and offline runtime checks.
-- **QR Generator**: Creates QR codes for text, links, Wi-Fi, WhatsApp, email, and vCard/contact data with live preview plus PNG/SVG export.
-- **Image Converter**: Converts and compresses batches of local images to JPEG, PNG, WebP, AVIF, BMP, TIFF, ICO, TGA, QOI, PNM, SVG (and HEIC/HEIF decoding on Windows) with resize options and Rust-side progress events.
-- **PDF Tools**: Merges PDFs, splits PDFs, creates PDFs from images, and renders PDF pages to PNG images through bundled Google PDFium libraries.
-- **Text Utilities**: Formats JSON, encodes/decodes Base64 and URLs, creates slugs, and counts text locally.
-- **Hash Checker**: Generates MD5, SHA-1, and SHA-256 checksums with a streaming Rust reader for large local files.
-- **Network Toolkit**: Checks local IP, DNS lookup, ping latency, port availability, HTTP status, subnet scanning, and Wi-Fi diagnostics. Wi-Fi scanning is currently Windows-only.
-- **Advanced Tools**: Includes UUID generation, timestamp conversion, regex testing, JWT decoding, and color conversion.
-- **Settings**: Persists theme, accent color, default output folder, window preferences, app metadata, and update checks through Tauri plugins.
+- **Dashboard & Diagnostics**: Displays OS details, CPU architecture, local IP data, gateway status, runtime mode, and grouped quick-access utility cards (*Files & Media*, *Text & Generators*, *Network & Advanced*) with local search and category filtering.
+- **QR Generator**: Generates QR codes for text, URLs, Wi-Fi, WhatsApp, email, and vCard/contact payloads with live SVG preview, optional center logo with scan protection, and PNG/SVG export.
+- **Image Converter**: Converts and compresses batches of local images to JPEG, PNG, WebP, AVIF, BMP, TIFF, ICO, TGA, QOI, PNM, and SVG (plus Windows HEIC/HEIF decoding via bundled `libheif`) with resize controls, default output folder fallback, and Rust progress events.
+- **PDF Tools**: Merges PDFs (preserving per-page `MediaBox` and `Resources`), splits PDFs, builds PDFs from images, renders PDF pages to PNG via bundled Google PDFium, and reads, edits, or clears PDF metadata (`Info` dictionary and XMP).
+- **Text Utilities**: Formats JSON, encodes/decodes Base64 and URLs, generates slugs, and counts characters/words locally.
+- **Hash Checker**: Computes MD5, SHA-1, and SHA-256 digests with a streaming Rust file reader and reference hash comparison.
+- **Network Toolkit**: Checks local IP details, DNS lookup, ping latency, TCP port availability, HTTP status, local subnet ARP/UDP discovery, and Windows Wi-Fi scanning with channel occupancy ratings.
+- **Advanced Tools**: Includes UUID generation, timestamp conversion, regex testing, JWT decoding, and HEX/RGB/HSL color conversion.
+- **YouTube Downloader**: Downloads video or audio using bundled `yt-dlp` and `ffmpeg`/`ffprobe`, with format/quality selectors, monotonic multi-stream and merge progress tracking, cross-route persistent download state, default output folder fallback, and in-app `yt-dlp` updates.
+- **Settings**: Persists theme mode (`System`, `Dark`, `Light` using Forion's natural green palette), default output folder, window geometry preferences, app metadata, and signed update checks via Tauri plugins.
 
-### 🛠️ Core Tech Stack
+### Core Tech Stack
 
 - **Tauri v2**: Desktop shell, native commands, updater, process, dialog, and store plugins.
-- **Rust**: Local backend for file, image, PDF, hash, network, and system operations.
+- **Rust**: Local backend for file, image, PDF, hash, network, media download, and system operations.
 - **React 19 + TypeScript**: Frontend application layer.
-- **Vite 8**: Frontend development and production bundling.
-- **Tailwind CSS v4**: Styling system.
+- **Vite 8**: Frontend development server and production bundler.
+- **Tailwind CSS v4**: Theme tokens and styling system.
 
 ---
 
-### 📂 Folder Structure
+### Folder Structure
 
 ```text
 .
@@ -44,6 +53,7 @@ Current project version: **0.8.0**.
 ├─ src/
 │  ├─ app/
 │  ├─ assets/
+│  │  └─ forion-logo.png
 │  ├─ components/
 │  ├─ data/
 │  ├─ features/
@@ -56,8 +66,13 @@ Current project version: **0.8.0**.
 ├─ src-tauri/
 │  ├─ capabilities/
 │  ├─ icons/
+│  │  └─ forion-source.png
 │  ├─ resources/
-│  │  └─ pdfium/
+│  │  ├─ pdfium/
+│  │  ├─ tools/
+│  │  │  ├─ libheif/
+│  │  │  └─ yt-dlp/
+│  │  └─ standards-oui.ieee.org.txt
 │  └─ src/
 ├─ updater/
 │  └─ update.json
@@ -68,7 +83,7 @@ Current project version: **0.8.0**.
 
 ---
 
-### ⚙️ Prerequisites
+### Prerequisites
 
 Before installing or building the project, make sure your machine has:
 
@@ -82,7 +97,7 @@ On Windows, install the Microsoft C++ Build Tools / MSVC toolchain. On Linux, in
 
 ---
 
-### 📦 Installation
+### Installation
 
 Install frontend and Tauri CLI dependencies from the project root:
 
@@ -96,11 +111,11 @@ When changing the version in `package.json`, run:
 npm run sync:version
 ```
 
-This syncs `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `src/generated/app-version.ts`. The same sync script also runs automatically before `dev`, `build`, `preview`, and the generic `tauri` script.
+This syncs `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `src/generated/app-version.ts`. The same sync script runs automatically before `dev`, `build`, `preview`, and the generic `tauri` script.
 
 ---
 
-### 💻 Development
+### Development
 
 Run a browser-only preview:
 
@@ -116,7 +131,7 @@ npm run tauri -- dev
 
 ---
 
-### 🔨 Build Commands
+### Build Commands
 
 Build the production frontend:
 
@@ -132,11 +147,11 @@ npm run tauri -- build
 
 The Tauri build compiles the frontend first, then compiles the Rust app and packages the platform bundle. On Windows, `src-tauri/tauri.windows.conf.json` limits bundle output to **NSIS** installers, so MSI is intentionally skipped.
 
-The custom wrapper `scripts/run-tauri-build.mjs` runs the local Tauri CLI from `node_modules`, clears old bundled outputs for installer builds, and on Windows redirects temporary build files to `.forion-build-temp` in the project root.
+The wrapper `scripts/run-tauri-build.mjs` runs the local Tauri CLI from `node_modules`, clears old bundled outputs for installer builds, and on Windows redirects temporary build files to `.forion-build-temp` in the project root.
 
 ---
 
-### 💾 Windows Packaging
+### Windows Packaging
 
 Build the standard NSIS setup installer:
 
@@ -150,7 +165,7 @@ Installer output is written to:
 src-tauri/target/release/bundle/nsis/
 ```
 
-If `TAURI_SIGNING_PRIVATE_KEY` is available during the build, Tauri can also generate the signed updater artifacts required by the auto-updater.
+If `TAURI_SIGNING_PRIVATE_KEY` is available during the build, Tauri also generates the signed updater artifacts required by the auto-updater.
 
 Build a no-bundle portable release executable:
 
@@ -164,21 +179,22 @@ Main executable output:
 src-tauri/target/release/forion-utility-suite.exe
 ```
 
-For a portable ZIP, keep the PDFium resource layout with the executable. PDF-to-image needs the Windows library at one of the runtime lookup paths, such as:
+For a portable ZIP, preserve the `resources/` directory layout alongside the executable:
 
 ```text
 resources/pdfium/windows-x64/pdfium.dll
+resources/tools/yt-dlp/yt-dlp.exe
+resources/tools/yt-dlp/ffmpeg.exe
+resources/tools/yt-dlp/ffprobe.exe
 ```
 
-Do not flatten the DLL to the same folder as the executable if you expect PDF-to-image to work in a portable package.
-
-The GitHub release workflow also uploads a portable ZIP artifact for Windows after the Tauri release step.
+Do not flatten `pdfium.dll` into the same directory as the executable if PDF-to-image needs to run from the portable package. The GitHub release workflow also packages and uploads a portable ZIP artifact for Windows after the Tauri release step.
 
 ---
 
-### 🔄 Updater
+### Updater
 
-The Tauri updater is currently enabled in `src-tauri/tauri.conf.json` with:
+The Tauri updater is enabled in `src-tauri/tauri.conf.json` with:
 
 - `createUpdaterArtifacts: true`
 - `tauri-plugin-updater`
@@ -195,7 +211,7 @@ $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD="YOUR_OPTIONAL_PASSWORD"
 npm run tauri:installer
 ```
 
-The GitHub Actions workflow expects the same values as repository secrets named `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+The GitHub Actions workflow reads the same values from repository secrets named `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 
 Release flow:
 
@@ -206,15 +222,15 @@ Release flow:
 5. Wait for the draft GitHub Release to build the installer and `.sig` signature.
 6. Update `updater/update.json` with the current version, publish date, installer URL, and exact `.sig` contents.
 7. Commit and push the updated `updater/update.json`.
-8. Publish the GitHub Release when the installer and updater metadata are correct.
+8. Publish the GitHub Release once the installer and updater metadata match.
 
-Important: `updater/update.json` must match the released installer. If its signature is still a placeholder, or its URL points to an older tag, the updater metadata is not ready for production use.
+Important: `updater/update.json` must match the released installer. If its signature is still a placeholder or its URL points to an older tag, the updater metadata is not ready for production use.
 
 ---
 
-### 🧩 PDFium Notes
+### PDFium Notes
 
-PDF-to-image rendering uses `pdfium-render` and bundled native Google PDFium libraries. The current supported resource folders are:
+PDF-to-image rendering uses `pdfium-render` and bundled native Google PDFium libraries. Supported resource folders in `src-tauri/resources/pdfium/` are:
 
 ```text
 src-tauri/resources/pdfium/windows-x64/pdfium.dll
@@ -223,63 +239,66 @@ src-tauri/resources/pdfium/macos-x64/libpdfium.dylib
 src-tauri/resources/pdfium/macos-arm64/libpdfium.dylib
 ```
 
-The platform-specific Tauri config files include the matching PDFium resources during packaging:
+Platform-specific Tauri config files include the matching resources during packaging:
 
 - `src-tauri/tauri.windows.conf.json`
 - `src-tauri/tauri.linux.conf.json`
 - `src-tauri/tauri.macos.conf.json`
 
-Keep these files intact when building or distributing Forion. The app first looks for bundled PDFium resources, then falls back to a system PDFium installation if one is available.
+Keep these files intact when building or distributing Forion. The app checks bundled PDFium resources first and falls back to a system PDFium installation if available.
 
 ---
 
-### 🔒 Known Limitations
+### Known Limitations
 
-- Native file/folder picking requires host OS permissions.
+- Native file and folder picking requires host OS permissions.
 - Wi-Fi scanning currently supports Windows only; Linux and macOS support is planned.
-- Network operations can behave differently depending on firewall rules, adapter permissions, and OS network policy.
-- Building inside heavily sandboxed or virtualized environments can trigger Rust file-lock or permission issues. A standard local developer machine is recommended.
+- Network operations depend on firewall rules, adapter permissions, and OS network policy.
+- Building inside heavily sandboxed or virtualized environments can trigger Rust file-lock or permission errors. A standard local developer machine is recommended.
 
 ---
 
-### 📄 License & Credits
+### License & Credits
 
 - **License**: MIT.
 - **pdfium-render**: Rust wrapper by **ajrcarey** for binding Google PDFium. Licensed under MIT. [GitHub Repository](https://github.com/ajrcarey/pdfium-render)
 - **Google PDFium**: C++ PDF rendering engine by Google LLC. Licensed under BSD 3-Clause. [Official PDFium Site](https://pdfium.googlesource.com/pdfium/)
 - **libheif**: HEIF/HEIC file format decoder by strukturag. Licensed under LGPL. [GitHub Repository](https://github.com/strukturag/libheif). Bundled on Windows using LGPL-licensed `libde265` for decoding only (excludes GPL `x265` encoder).
+- **yt-dlp**: Media downloader CLI. Released into the public domain under the Unlicense. [GitHub Repository](https://github.com/yt-dlp/yt-dlp)
+- **FFmpeg**: Media processing tools (`ffmpeg` and `ffprobe`) used for stream merging and audio extraction. [Official FFmpeg Site](https://ffmpeg.org/)
 
 ---
 
 ## 🇮🇩 Bahasa Indonesia
 
-Forion Utility Suite adalah aplikasi desktop *cross-platform* dan *offline-first* untuk Windows, Linux, dan macOS. Aplikasi ini menggunakan React, TypeScript, Tauri v2, dan Rust agar alur kerja utama berjalan lokal tanpa dependensi runtime ke Node.js/Express, PHP/Laravel, atau API cloud.
+Forion Utility Suite adalah aplikasi desktop *cross-platform* dan *offline-first* untuk Windows, Linux, dan macOS. Dibangun dengan React, TypeScript, Tauri v2, dan Rust agar alur kerja utama berjalan lokal tanpa bergantung pada Node.js/Express, PHP/Laravel, atau API cloud saat runtime.
 
 Versi proyek saat ini: **0.8.0**.
 
-### 🚀 Modul & Fitur Aktif
+### Modul & Fitur Aktif
 
-- **Dashboard & Diagnostics**: Menampilkan detail OS, arsitektur CPU, data IP lokal, status gateway, dan pengecekan runtime offline.
-- **QR Generator**: Membuat QR untuk teks, tautan, Wi-Fi, WhatsApp, email, dan vCard/kontak dengan pratinjau langsung serta ekspor PNG/SVG.
-- **Image Converter**: Mengonversi dan mengompresi gambar lokal secara batch ke JPEG, PNG, WebP, AVIF, BMP, TIFF, ICO, TGA, QOI, PNM, SVG (serta dekode HEIC/HEIF di Windows) dengan opsi resize dan progress event dari Rust.
-- **PDF Tools**: Menggabungkan PDF, memecah PDF, membuat PDF dari gambar, dan merender halaman PDF menjadi PNG memakai pustaka Google PDFium yang dibundel.
-- **Text Utilities**: Memformat JSON, encode/decode Base64 dan URL, membuat slug, serta menghitung teks secara lokal.
-- **Hash Checker**: Membuat checksum MD5, SHA-1, dan SHA-256 memakai pembaca streaming di Rust untuk berkas lokal berukuran besar.
-- **Network Toolkit**: Mengecek IP lokal, DNS lookup, latensi ping, ketersediaan port, status HTTP, pemindaian subnet, dan diagnostik Wi-Fi. Pemindaian Wi-Fi saat ini hanya tersedia di Windows.
-- **Advanced Tools**: Berisi generator UUID, konversi timestamp, pengujian regex, decoding JWT, dan konversi warna.
-- **Settings**: Menyimpan tema, warna aksen, folder output default, preferensi jendela, metadata aplikasi, dan pemeriksaan update melalui plugin Tauri.
+- **Dashboard & Diagnostics**: Menampilkan detail OS, arsitektur CPU, data IP lokal, status gateway, mode runtime, serta pengelompokan kartu utilitas (*Files & Media*, *Text & Generators*, *Network & Advanced*) lengkap dengan pencarian dan filter kategori lokal.
+- **QR Generator**: Membuat QR code untuk teks, tautan, Wi-Fi, WhatsApp, email, dan vCard/kontak dengan pratinjau SVG langsung, logo tengah opsional beserta proteksi pemindaian, serta ekspor PNG/SVG.
+- **Image Converter**: Mengonversi dan mengompresi gambar lokal secara batch ke JPEG, PNG, WebP, AVIF, BMP, TIFF, ICO, TGA, QOI, PNM, dan SVG (serta dekode HEIC/HEIF di Windows lewat `libheif` yang dibundel) dengan opsi resize, fallback folder output default, dan progress event dari Rust.
+- **PDF Tools**: Menggabungkan PDF (mempertahankan `MediaBox` dan `Resources` per halaman), memecah PDF, membuat PDF dari gambar, merender halaman PDF ke PNG memakai Google PDFium yang dibundel, serta membaca, mengedit, atau menghapus metadata PDF (`Info` dictionary dan XMP).
+- **Text Utilities**: Memformat JSON, encode/decode Base64 dan URL, membuat slug, serta menghitung karakter dan kata secara lokal.
+- **Hash Checker**: Menghitung checksum MD5, SHA-1, dan SHA-256 memakai pembaca streaming di Rust serta membandingkan dengan hash referensi.
+- **Network Toolkit**: Mengecek detail IP lokal, DNS lookup, latensi ping, ketersediaan port TCP, status HTTP, pemindaian subnet ARP/UDP, serta pemindai Wi-Fi dan analisis kepadatan channel di Windows.
+- **Advanced Tools**: Berisi generator UUID, konversi timestamp, pengujian regex, decoding JWT, dan konversi warna HEX/RGB/HSL.
+- **YouTube Downloader**: Mengunduh video atau audio menggunakan `yt-dlp` dan `ffmpeg`/`ffprobe` yang dibundel, dengan pilihan format/kualitas, progres multi-stream dan tahap merge yang monoton, status unduhan persisten saat berpindah halaman, fallback folder output default, dan pembaruan `yt-dlp` langsung dari aplikasi.
+- **Settings**: Menyimpan mode tema (`System`, `Dark`, `Light` dengan palet hijau natural Forion), folder output default, preferensi posisi/ukuran jendela, metadata aplikasi, dan pemeriksaan update bertanda tangan melalui plugin Tauri.
 
-### 🛠️ Stack Utama
+### Stack Utama
 
 - **Tauri v2**: Shell desktop, native command, updater, process, dialog, dan store plugin.
-- **Rust**: Backend lokal untuk operasi file, gambar, PDF, hash, jaringan, dan sistem.
+- **Rust**: Backend lokal untuk operasi file, gambar, PDF, hash, jaringan, unduhan media, dan sistem.
 - **React 19 + TypeScript**: Lapisan aplikasi frontend.
-- **Vite 8**: Development server dan bundling produksi frontend.
-- **Tailwind CSS v4**: Sistem styling.
+- **Vite 8**: Development server dan bundler produksi frontend.
+- **Tailwind CSS v4**: Token tema dan sistem styling.
 
 ---
 
-### 📂 Struktur Folder
+### Struktur Folder
 
 ```text
 .
@@ -289,6 +308,7 @@ Versi proyek saat ini: **0.8.0**.
 ├─ src/
 │  ├─ app/
 │  ├─ assets/
+│  │  └─ forion-logo.png
 │  ├─ components/
 │  ├─ data/
 │  ├─ features/
@@ -301,8 +321,13 @@ Versi proyek saat ini: **0.8.0**.
 ├─ src-tauri/
 │  ├─ capabilities/
 │  ├─ icons/
+│  │  └─ forion-source.png
 │  ├─ resources/
-│  │  └─ pdfium/
+│  │  ├─ pdfium/
+│  │  ├─ tools/
+│  │  │  ├─ libheif/
+│  │  │  └─ yt-dlp/
+│  │  └─ standards-oui.ieee.org.txt
 │  └─ src/
 ├─ updater/
 │  └─ update.json
@@ -313,7 +338,7 @@ Versi proyek saat ini: **0.8.0**.
 
 ---
 
-### ⚙️ Prasyarat
+### Prasyarat
 
 Sebelum menginstal atau membangun proyek, pastikan mesin Anda memiliki:
 
@@ -327,7 +352,7 @@ Di Windows, pasang Microsoft C++ Build Tools / MSVC toolchain. Di Linux, pasang 
 
 ---
 
-### 📦 Instalasi
+### Instalasi
 
 Instal dependensi frontend dan Tauri CLI dari root proyek:
 
@@ -341,11 +366,11 @@ Saat mengubah versi di `package.json`, jalankan:
 npm run sync:version
 ```
 
-Script ini menyelaraskan `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, dan `src/generated/app-version.ts`. Script yang sama juga berjalan otomatis sebelum `dev`, `build`, `preview`, dan script generik `tauri`.
+Script ini menyelaraskan `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, dan `src/generated/app-version.ts`. Script yang sama berjalan otomatis sebelum `dev`, `build`, `preview`, dan script generik `tauri`.
 
 ---
 
-### 💻 Development
+### Development
 
 Jalankan pratinjau browser saja:
 
@@ -361,7 +386,7 @@ npm run tauri -- dev
 
 ---
 
-### 🔨 Perintah Build
+### Perintah Build
 
 Build frontend produksi:
 
@@ -375,13 +400,13 @@ Build aplikasi desktop untuk platform aktif:
 npm run tauri -- build
 ```
 
-Build Tauri akan mengompilasi frontend terlebih dahulu, lalu mengompilasi aplikasi Rust dan membuat paket sesuai platform. Di Windows, `src-tauri/tauri.windows.conf.json` membatasi output bundle ke **NSIS**, sehingga MSI sengaja dilewati.
+Build Tauri mengompilasi frontend terlebih dahulu, lalu mengompilasi aplikasi Rust dan membuat paket sesuai platform. Di Windows, `src-tauri/tauri.windows.conf.json` membatasi output bundle ke **NSIS**, sehingga MSI sengaja dilewati.
 
-Wrapper khusus `scripts/run-tauri-build.mjs` menjalankan Tauri CLI lokal dari `node_modules`, membersihkan output bundle lama untuk build installer, dan di Windows mengarahkan file sementara build ke `.forion-build-temp` di root proyek.
+Wrapper `scripts/run-tauri-build.mjs` menjalankan Tauri CLI lokal dari `node_modules`, membersihkan output bundle lama untuk build installer, dan di Windows mengarahkan file sementara build ke `.forion-build-temp` di root proyek.
 
 ---
 
-### 💾 Packaging Windows
+### Packaging Windows
 
 Build installer NSIS standar:
 
@@ -395,7 +420,7 @@ Output installer ditulis ke:
 src-tauri/target/release/bundle/nsis/
 ```
 
-Jika `TAURI_SIGNING_PRIVATE_KEY` tersedia saat build, Tauri dapat membuat artifact bertanda tangan yang dibutuhkan auto-updater.
+Jika `TAURI_SIGNING_PRIVATE_KEY` tersedia saat build, Tauri juga membuat artifact bertanda tangan yang dibutuhkan auto-updater.
 
 Build executable release tanpa bundle installer:
 
@@ -409,21 +434,22 @@ Output executable utama:
 src-tauri/target/release/forion-utility-suite.exe
 ```
 
-Untuk ZIP portable, pertahankan layout resource PDFium bersama executable. Fitur PDF-to-image memerlukan library Windows pada salah satu path runtime, misalnya:
+Untuk ZIP portable, pertahankan struktur direktori `resources/` bersama executable:
 
 ```text
 resources/pdfium/windows-x64/pdfium.dll
+resources/tools/yt-dlp/yt-dlp.exe
+resources/tools/yt-dlp/ffmpeg.exe
+resources/tools/yt-dlp/ffprobe.exe
 ```
 
-Jangan *flatten* DLL ke folder yang sama dengan executable jika fitur PDF-to-image harus tetap berjalan di paket portable.
-
-Workflow rilis GitHub juga mengunggah artifact ZIP portable untuk Windows setelah langkah rilis Tauri selesai.
+Jangan *flatten* `pdfium.dll` ke folder yang sama dengan executable jika fitur PDF-to-image harus tetap berjalan di paket portable. Workflow rilis GitHub juga mengemas dan mengunggah artifact ZIP portable untuk Windows setelah langkah rilis Tauri selesai.
 
 ---
 
-### 🔄 Updater
+### Updater
 
-Updater Tauri saat ini aktif di `src-tauri/tauri.conf.json` dengan:
+Updater Tauri aktif di `src-tauri/tauri.conf.json` dengan:
 
 - `createUpdaterArtifacts: true`
 - `tauri-plugin-updater`
@@ -451,15 +477,15 @@ Alur rilis:
 5. Tunggu draft GitHub Release membuat installer dan signature `.sig`.
 6. Perbarui `updater/update.json` dengan versi, tanggal rilis, URL installer, dan isi `.sig` yang sesuai.
 7. Commit dan push `updater/update.json` terbaru.
-8. Publish GitHub Release setelah installer dan metadata updater benar.
+8. Publish GitHub Release setelah installer dan metadata updater sesuai.
 
 Penting: `updater/update.json` harus cocok dengan installer yang dirilis. Jika signature masih placeholder, atau URL masih mengarah ke tag lama, metadata updater belum siap dipakai di produksi.
 
 ---
 
-### 🧩 Catatan PDFium
+### Catatan PDFium
 
-Rendering PDF-to-image menggunakan `pdfium-render` dan pustaka native Google PDFium yang dibundel. Folder resource yang saat ini didukung adalah:
+Rendering PDF-to-image menggunakan `pdfium-render` dan pustaka native Google PDFium yang dibundel. Folder resource yang didukung di `src-tauri/resources/pdfium/` adalah:
 
 ```text
 src-tauri/resources/pdfium/windows-x64/pdfium.dll
@@ -468,28 +494,30 @@ src-tauri/resources/pdfium/macos-x64/libpdfium.dylib
 src-tauri/resources/pdfium/macos-arm64/libpdfium.dylib
 ```
 
-File konfigurasi Tauri per platform memasukkan resource PDFium yang sesuai saat packaging:
+File konfigurasi Tauri per platform memasukkan resource yang sesuai saat packaging:
 
 - `src-tauri/tauri.windows.conf.json`
 - `src-tauri/tauri.linux.conf.json`
 - `src-tauri/tauri.macos.conf.json`
 
-Jangan hapus file-file ini saat build atau distribusi Forion. Aplikasi akan mencari PDFium yang dibundel terlebih dahulu, lalu fallback ke instalasi PDFium sistem jika tersedia.
+Jangan hapus file-file ini saat build atau distribusi Forion. Aplikasi memeriksa PDFium yang dibundel terlebih dahulu, lalu fallback ke instalasi PDFium sistem jika tersedia.
 
 ---
 
-### 🔒 Batasan yang Diketahui
+### Batasan yang Diketahui
 
-- Pemilihan file/folder native memerlukan izin dari OS.
+- Pemilihan file dan folder native memerlukan izin dari OS.
 - Pemindaian Wi-Fi saat ini hanya mendukung Windows; dukungan Linux dan macOS direncanakan.
 - Operasi jaringan dapat berbeda tergantung firewall, izin adapter, dan kebijakan jaringan OS.
 - Build di lingkungan yang terlalu tersandbox atau virtual dapat memicu masalah file lock atau izin Rust. Mesin lokal developer standar lebih disarankan.
 
 ---
 
-### 📄 Lisensi & Kredit
+### Lisensi & Kredit
 
 - **Lisensi**: MIT.
 - **pdfium-render**: Wrapper Rust oleh **ajrcarey** untuk binding Google PDFium. Berlisensi MIT. [Repositori GitHub](https://github.com/ajrcarey/pdfium-render)
 - **Google PDFium**: Engine rendering PDF C++ oleh Google LLC. Berlisensi BSD 3-Clause. [Situs Resmi PDFium](https://pdfium.googlesource.com/pdfium/)
 - **libheif**: Decoder format berkas HEIF/HEIC oleh strukturag. Berlisensi LGPL. [Repositori GitHub](https://github.com/strukturag/libheif). Dibundel di Windows menggunakan `libde265` berlisensi LGPL hanya untuk dekode (mengecualikan encoder GPL `x265`).
+- **yt-dlp**: CLI pengunduh media berlisensi Unlicense. [Repositori GitHub](https://github.com/yt-dlp/yt-dlp)
+- **FFmpeg**: Tool pemrosesan media (`ffmpeg` dan `ffprobe`) untuk penggabungan stream dan ekstraksi audio. [Situs Resmi FFmpeg](https://ffmpeg.org/)

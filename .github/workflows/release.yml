@@ -69,20 +69,25 @@ jobs:
         shell: pwsh
         run: |
           $config = Get-Content "src-tauri/tauri.windows.conf.json" -Raw | ConvertFrom-Json
-          $requiredResource = "resources/tools/yt-dlp/*"
-          if ($config.bundle.resources -notcontains $requiredResource) {
-            throw "Windows bundle resources must include $requiredResource"
+          foreach ($requiredResource in @("resources/tools/yt-dlp/*", "resources/tools/libheif/*")) {
+            if ($config.bundle.resources -notcontains $requiredResource) {
+              throw "Windows bundle resources must include $requiredResource"
+            }
           }
 
-          $requiredTools = "yt-dlp.exe", "ffmpeg.exe", "ffprobe.exe"
-          foreach ($tool in $requiredTools) {
-            $path = Join-Path "src-tauri/resources/tools/yt-dlp" $tool
+          $requiredTools = @(
+            "src-tauri/resources/tools/yt-dlp/yt-dlp.exe",
+            "src-tauri/resources/tools/yt-dlp/ffmpeg.exe",
+            "src-tauri/resources/tools/yt-dlp/ffprobe.exe",
+            "src-tauri/resources/tools/libheif/heif-dec.exe"
+          )
+          foreach ($path in $requiredTools) {
             if (-not (Test-Path $path)) {
               throw "Missing required bundled tool: $path"
             }
           }
 
-          Write-Host "Windows bundle configuration includes all required yt-dlp tools."
+          Write-Host "Windows bundle configuration includes all required yt-dlp and libheif tools."
 
       - name: Install dependencies
         run: npm ci
@@ -116,11 +121,13 @@ jobs:
           # Create temporary folder for portable zip package
           New-Item -ItemType Directory -Force -Path "./temp_portable/resources/pdfium/windows-x64"
           New-Item -ItemType Directory -Force -Path "./temp_portable/resources/tools/yt-dlp"
+          New-Item -ItemType Directory -Force -Path "./temp_portable/resources/tools/libheif"
           Copy-Item "src-tauri/target/release/forion-utility-suite.exe" -Destination "./temp_portable/forion-utility-suite.exe"
           Copy-Item "src-tauri/resources/pdfium/windows-x64/pdfium.dll" -Destination "./temp_portable/resources/pdfium/windows-x64/pdfium.dll"
           Copy-Item "src-tauri/resources/tools/yt-dlp/yt-dlp.exe" -Destination "./temp_portable/resources/tools/yt-dlp/yt-dlp.exe"
           Copy-Item "src-tauri/resources/tools/yt-dlp/ffmpeg.exe" -Destination "./temp_portable/resources/tools/yt-dlp/ffmpeg.exe"
           Copy-Item "src-tauri/resources/tools/yt-dlp/ffprobe.exe" -Destination "./temp_portable/resources/tools/yt-dlp/ffprobe.exe"
+          Copy-Item "src-tauri/resources/tools/libheif/*" -Destination "./temp_portable/resources/tools/libheif/" -Force
           
           # Compress the folder into a zip archive
           Compress-Archive -Path "./temp_portable/*" -DestinationPath "./$zipName" -Force
