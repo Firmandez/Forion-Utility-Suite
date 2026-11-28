@@ -51,9 +51,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run Rust unit tests
+        shell: pwsh
         env:
           RUSTFLAGS: -Dwarnings
-        run: cargo test --manifest-path "src-tauri/Cargo.toml"
+        run: |
+          New-Item -ItemType Directory -Force -Path "src-tauri/resources/tools/yt-dlp" | Out-Null
+          New-Item -ItemType File -Force -Path "src-tauri/resources/tools/yt-dlp/.ci-placeholder" | Out-Null
+          cargo test --manifest-path "src-tauri/Cargo.toml"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Check UI & dependency cleanliness
         shell: pwsh
