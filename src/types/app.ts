@@ -159,6 +159,24 @@ export interface ConvertImagesOptionsRequest {
   quality?: number;
   resize: ImageResizeOptionsRequest;
   compress: boolean;
+  stripMetadata?: boolean;
+  stripOnly?: boolean;
+}
+
+export interface ImageExifField {
+  tag: string;
+  value: string;
+  category: "camera" | "capture" | "gps" | "software" | "other";
+}
+
+export interface ImageExifReport {
+  path: string;
+  hasExif: boolean;
+  hasGps: boolean;
+  hasNonDefaultOrientation: boolean;
+  summaryCount: number;
+  fields: ImageExifField[];
+  note?: string;
 }
 
 export interface ImageConversionFileResultResponse {
@@ -227,6 +245,7 @@ export interface PdfSplitResponse {
   outputDir: string;
   generatedFiles: string[];
   totalPages: number;
+  processedPages?: number;
 }
 
 export interface ImageToPdfResponse {
@@ -334,6 +353,7 @@ export interface YtdlpFormatInfo {
   formatId: string;
   extension: string;
   resolution: string | null;
+  height: number | null;
   fps: number | null;
   filesize: number | null;
   filesizeApprox: number | null;
@@ -344,6 +364,21 @@ export interface YtdlpFormatInfo {
   formatNote: string | null;
   hasVideo: boolean;
   hasAudio: boolean;
+}
+
+export interface YtdlpPlaylistItem {
+  id: string;
+  title: string;
+  url: string;
+  durationString: string | null;
+  uploader: string | null;
+}
+
+export interface YtdlpPlaylistInfo {
+  title: string;
+  webpageUrl: string | null;
+  totalCount: number;
+  entries: YtdlpPlaylistItem[];
 }
 
 export interface YtdlpVideoInfo {
@@ -370,6 +405,9 @@ export interface YtdlpDownloadOptions {
   outputFolder: string;
   filenameTemplate: string;
   downloadId: string;
+  downloadSubtitles?: boolean;
+  subtitleLang?: string | null;
+  subtitleFormat?: string | null;
 }
 
 export interface YtdlpProgressPayload {

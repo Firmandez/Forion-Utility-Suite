@@ -49,6 +49,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node --experimental-strip-types scripts/tooltip-position.test.ts
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --test scripts/v090-utils.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run Rust unit tests
         shell: pwsh

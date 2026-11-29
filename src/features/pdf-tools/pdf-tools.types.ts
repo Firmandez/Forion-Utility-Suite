@@ -6,6 +6,7 @@ import type {
 } from "@/types/app";
 
 export type PdfToolOperation = "merge" | "split" | "image-to-pdf" | "pdf-to-images";
+export type PdfSplitMode = "per-page" | "extract-range";
 export type PdfToolsStatus = "idle" | "loading" | "ready" | "error";
 
 export interface PdfQueueItem {

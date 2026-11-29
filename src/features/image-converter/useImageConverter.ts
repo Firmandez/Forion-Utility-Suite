@@ -1,14 +1,15 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
-import { startTransition, useEffect, useEffectEvent, useState } from "react";
+import { startTransition, useEffect, useEffectEvent, useRef, useState } from "react";
 import { notify } from "@/components/ui/Toast";
 import { copyText } from "@/lib/clipboard";
-import { convertImages } from "@/lib/tauri";
+import { convertImages, inspectImageExif } from "@/lib/tauri";
 import type {
   AppBootstrapState,
   ConvertImagesOptionsRequest,
   ImageConversionProgressResponse,
   ImageConversionResponse,
+  ImageExifReport,
   ImageOutputFormat,
 } from "@/types/app";
 import {
@@ -17,13 +18,19 @@ import {
   inferRuntimePlatform,
   SUPPORTED_IMAGE_EXTENSIONS,
 } from "./image-formats";
-import type { ImageConverterStatus, ImageQueueItem } from "./image-converter.types";
+import type {
+  ImageConverterStatus,
+  ImageExportPresetId,
+  ImageQueueItem,
+} from "./image-converter.types";
 import {
+  applyImageExportPreset,
   buildResizeOptions,
   clampQualityInput,
   deduplicateImagePaths,
   describeOutputMode,
   IMAGE_CONVERSION_PROGRESS_EVENT,
+  IMAGE_EXPORT_PRESETS,
   partitionImagePaths,
   summarizeConversionToast,
   toQueueItems,
@@ -39,6 +46,9 @@ interface ImageConverterState {
   resizeWidth: string;
   resizeHeight: string;
   compress: boolean;
+  stripMetadata: boolean;
+  stripOnly: boolean;
+  activePresetId?: ImageExportPresetId;
   status: ImageConverterStatus;
   progressPercent: number;
   progressStatus: string;
@@ -46,12 +56,18 @@ interface ImageConverterState {
   isWindowDragActive: boolean;
   response?: ImageConversionResponse;
   errorMessage?: string;
+  inspectedPath?: string;
+  exifStatus: ImageConverterStatus;
+  exifReport?: ImageExifReport;
+  exifError?: string;
 }
 
 export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFolder?: string) {
   const isDesktopRuntime = bootstrap.source === "rust";
   const runtimePlatform = inferRuntimePlatform(bootstrap.data.platformLabel);
   const acceptedFormatsDescription = describeAcceptedImageFormats(runtimePlatform);
+  const exifRequestIdRef = useRef(0);
+  const inspectedPathRef = useRef<string | undefined>(undefined);
   const [state, setState] = useState<ImageConverterState>({
     files: [],
     outputFormat: "jpg",
@@ -60,11 +76,15 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
     resizeWidth: "",
     resizeHeight: "",
     compress: true,
+    stripMetadata: true,
+    stripOnly: false,
     status: "idle",
     progressPercent: 0,
     progressStatus: "Waiting for images",
     isWindowDragActive: false,
+    exifStatus: "idle",
   });
+  inspectedPathRef.current = state.inspectedPath;
 
   const appendPaths = useEffectEvent((paths: string[], source: "picker" | "drop") => {
     const { validPaths, invalidPaths } = partitionImagePaths(paths);
@@ -166,9 +186,15 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
   });
 
   const removeFile = useEffectEvent((path: string) => {
+    if (inspectedPathRef.current === path) {
+      exifRequestIdRef.current += 1;
+      inspectedPathRef.current = undefined;
+    }
+
     startTransition(() => {
       setState((current) => {
         const nextFiles = current.files.filter((file) => file.path !== path);
+        const clearInspected = current.inspectedPath === path;
 
         return {
           ...current,
@@ -181,12 +207,19 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
               : "Waiting for images",
           response: undefined,
           errorMessage: undefined,
+          inspectedPath: clearInspected ? undefined : current.inspectedPath,
+          exifStatus: clearInspected ? "idle" : current.exifStatus,
+          exifReport: clearInspected ? undefined : current.exifReport,
+          exifError: clearInspected ? undefined : current.exifError,
         };
       });
     });
   });
 
   const clearQueue = useEffectEvent(() => {
+    exifRequestIdRef.current += 1;
+    inspectedPathRef.current = undefined;
+
     startTransition(() => {
       setState((current) => ({
         ...current,
@@ -197,9 +230,26 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
         currentFileName: undefined,
         response: undefined,
         errorMessage: undefined,
+        inspectedPath: undefined,
+        exifStatus: "idle",
+        exifReport: undefined,
+        exifError: undefined,
       }));
     });
     notify.info("Queue cleared", "Image queue and conversion results have been cleared.");
+  });
+
+  const applyPreset = useEffectEvent((presetId: ImageExportPresetId) => {
+    const preset = IMAGE_EXPORT_PRESETS.find((item) => item.id === presetId);
+    if (!preset) return;
+
+    startTransition(() => {
+      setState((current) => ({
+        ...current,
+        ...applyImageExportPreset(current.outputFormat, preset),
+      }));
+    });
+    notify.success("Preset applied", `${preset.label} settings loaded.`);
   });
 
   const updateOutputFormat = useEffectEvent((value: ImageOutputFormat) => {
@@ -207,6 +257,7 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
       setState((current) => ({
         ...current,
         outputFormat: value,
+        activePresetId: undefined,
       }));
     });
   });
@@ -216,6 +267,7 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
       setState((current) => ({
         ...current,
         qualityInput: value,
+        activePresetId: undefined,
       }));
     });
   });
@@ -234,6 +286,7 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
       setState((current) => ({
         ...current,
         resizeEnabled: checked,
+        activePresetId: undefined,
       }));
     });
   });
@@ -243,6 +296,7 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
       setState((current) => ({
         ...current,
         resizeWidth: value,
+        activePresetId: undefined,
       }));
     });
   });
@@ -252,6 +306,7 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
       setState((current) => ({
         ...current,
         resizeHeight: value,
+        activePresetId: undefined,
       }));
     });
   });
@@ -261,6 +316,97 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
       setState((current) => ({
         ...current,
         compress: checked,
+        activePresetId: undefined,
+      }));
+    });
+  });
+
+  const updateStripMetadata = useEffectEvent((checked: boolean) => {
+    startTransition(() => {
+      setState((current) => ({
+        ...current,
+        stripMetadata: checked,
+        stripOnly: checked ? current.stripOnly : false,
+        activePresetId: undefined,
+      }));
+    });
+  });
+
+  const updateStripOnly = useEffectEvent((checked: boolean) => {
+    startTransition(() => {
+      setState((current) => ({
+        ...current,
+        stripOnly: checked,
+        stripMetadata: checked ? true : current.stripMetadata,
+        activePresetId: undefined,
+      }));
+    });
+  });
+
+  const inspectFileExif = useEffectEvent(async (path: string) => {
+    if (!isDesktopRuntime) {
+      notify.error("Open the desktop app", "EXIF inspection requires the Forion desktop app.");
+      return;
+    }
+
+    const requestId = ++exifRequestIdRef.current;
+    inspectedPathRef.current = path;
+
+    startTransition(() => {
+      setState((current) => ({
+        ...current,
+        inspectedPath: path,
+        exifStatus: "loading",
+        exifReport: undefined,
+        exifError: undefined,
+      }));
+    });
+
+    try {
+      const report = await inspectImageExif(path);
+      if (requestId !== exifRequestIdRef.current) {
+        return;
+      }
+
+      startTransition(() => {
+        setState((current) => ({
+          ...current,
+          inspectedPath: path,
+          exifStatus: "ready",
+          exifReport: report,
+          exifError: undefined,
+        }));
+      });
+    } catch (error) {
+      if (requestId !== exifRequestIdRef.current) {
+        return;
+      }
+
+      const message = error instanceof Error ? error.message : "Could not inspect EXIF metadata.";
+      startTransition(() => {
+        setState((current) => ({
+          ...current,
+          inspectedPath: path,
+          exifStatus: "error",
+          exifReport: undefined,
+          exifError: message,
+        }));
+      });
+      notify.error("EXIF inspection failed", message);
+    }
+  });
+
+  const clearExifInspector = useEffectEvent(() => {
+    exifRequestIdRef.current += 1;
+    inspectedPathRef.current = undefined;
+
+    startTransition(() => {
+      setState((current) => ({
+        ...current,
+        inspectedPath: undefined,
+        exifStatus: "idle",
+        exifReport: undefined,
+        exifError: undefined,
       }));
     });
   });
@@ -314,6 +460,8 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
         : undefined,
       resize: buildResizeOptions(state),
       compress: state.compress,
+      stripMetadata: state.stripMetadata,
+      stripOnly: state.stripOnly,
     };
 
     startTransition(() => {
@@ -321,7 +469,7 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
         ...current,
         status: "loading",
         progressPercent: 0,
-        progressStatus: "Starting conversion",
+        progressStatus: state.stripOnly ? "Starting lossless privacy clean" : "Starting conversion",
         currentFileName: undefined,
         response: undefined,
         errorMessage: undefined,
@@ -330,7 +478,11 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
 
     try {
       const response = await convertImages(request);
-      const toastSummary = summarizeConversionToast(response.successCount, response.failedCount, response.totalFiles);
+      const toastSummary = summarizeConversionToast(
+        response.successCount,
+        response.failedCount,
+        response.totalFiles,
+      );
 
       startTransition(() => {
         setState((current) => ({
@@ -340,7 +492,9 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
           progressStatus:
             response.failedCount > 0
               ? `Finished with ${response.failedCount} failed files`
-              : "Conversion finished",
+              : state.stripOnly
+                ? "Privacy clean finished"
+                : "Conversion finished",
           response,
           errorMessage:
             response.failedCount > 0
@@ -349,11 +503,12 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
         }));
       });
 
-      const pushToast = toastSummary.tone === "success"
-        ? notify.success
-        : toastSummary.tone === "error"
-          ? notify.error
-          : notify.info;
+      const pushToast =
+        toastSummary.tone === "success"
+          ? notify.success
+          : toastSummary.tone === "error"
+            ? notify.error
+            : notify.info;
 
       pushToast(toastSummary.title, toastSummary.description);
     } catch (error) {
@@ -443,11 +598,12 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
     acceptedFormatsDescription,
     outputFolderPath: state.outputFolderPath?.trim() || defaultOutputFolder?.trim() || undefined,
     outputFolderSource: state.outputFolderPath?.trim() ? "custom" : defaultOutputFolder?.trim() ? "default" : "unset",
-    outputModeDescription: describeOutputMode(state.outputFormat, state.compress),
+    outputModeDescription: describeOutputMode(state.outputFormat, state.compress, state.stripOnly),
     pickImages: () => void pickImages(),
     pickOutputFolder: () => void pickOutputFolder(),
     removeFile: (path: string) => removeFile(path),
     clearQueue: () => clearQueue(),
+    applyPreset: (presetId: ImageExportPresetId) => applyPreset(presetId),
     updateOutputFormat: (value: ImageOutputFormat) => updateOutputFormat(value),
     updateQualityInput: (value: string) => updateQualityInput(value),
     normalizeQualityInput: () => normalizeQualityInput(),
@@ -455,6 +611,10 @@ export function useImageConverter(bootstrap: AppBootstrapState, defaultOutputFol
     updateResizeWidth: (value: string) => updateResizeWidth(value),
     updateResizeHeight: (value: string) => updateResizeHeight(value),
     updateCompress: (checked: boolean) => updateCompress(checked),
+    updateStripMetadata: (checked: boolean) => updateStripMetadata(checked),
+    updateStripOnly: (checked: boolean) => updateStripOnly(checked),
+    inspectFileExif: (path: string) => void inspectFileExif(path),
+    clearExifInspector: () => clearExifInspector(),
     copyOutputPath: (path?: string) => void copyOutputPath(path),
     runConversion: () => void runConversion(),
   };

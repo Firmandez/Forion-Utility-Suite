@@ -1,5 +1,5 @@
 import type { ResultRow, SelectOption } from "@/types/app";
-import type { PdfOperationResult, PdfQueueItem, PdfToolOperation } from "./pdf-tools.types";
+import type { PdfOperationResult, PdfQueueItem, PdfSplitMode, PdfToolOperation } from "./pdf-tools.types";
 
 export const PDF_TOOLS_PROGRESS_EVENT = "pdf-tools-progress";
 
@@ -152,11 +152,85 @@ export function moveQueueItem<T>(items: T[], fromIndex: number, toIndex: number)
   return nextItems;
 }
 
+export function validatePageRangeInput(
+  spec: string,
+  totalPages?: number,
+): { validPages: number[]; error?: string } {
+  const trimmed = spec.trim();
+  if (!trimmed) {
+    return { validPages: [], error: "Enter a page range such as 1-5, 8, 12-15." };
+  }
+
+  const seen = new Set<number>();
+  const validPages: number[] = [];
+
+  for (const rawToken of trimmed.split(",")) {
+    const token = rawToken.trim();
+    if (!token) {
+      return { validPages: [], error: "Page range contains an empty entry." };
+    }
+
+    if (token.includes("-")) {
+      const parts = token.split("-");
+      if (parts.length !== 2) {
+        return { validPages: [], error: `Invalid range syntax: ${token}` };
+      }
+
+      const startRaw = parts[0].trim();
+      const endRaw = parts[1].trim();
+      if (!/^\d+$/.test(startRaw) || !/^\d+$/.test(endRaw)) {
+        return { validPages: [], error: `Range must use positive page numbers: ${token}` };
+      }
+
+      const start = Number(startRaw);
+      const end = Number(endRaw);
+      if (start < 1 || end < 1) {
+        return { validPages: [], error: "Page numbers must start at 1." };
+      }
+      if (start > end) {
+        return { validPages: [], error: `Reversed page range (${start}-${end}) is not allowed.` };
+      }
+      if (totalPages !== undefined && end > totalPages) {
+        return { validPages: [], error: `Page ${end} exceeds total of ${totalPages} pages.` };
+      }
+      if (end - start > 10_000) {
+        return { validPages: [], error: `Range ${token} is too large.` };
+      }
+
+      for (let page = start; page <= end; page += 1) {
+        if (!seen.has(page)) {
+          seen.add(page);
+          validPages.push(page);
+        }
+      }
+    } else {
+      if (!/^\d+$/.test(token)) {
+        return { validPages: [], error: `Invalid page number: ${token}` };
+      }
+      const page = Number(token);
+      if (page < 1) {
+        return { validPages: [], error: "Page numbers must start at 1." };
+      }
+      if (totalPages !== undefined && page > totalPages) {
+        return { validPages: [], error: `Page ${page} exceeds total of ${totalPages} pages.` };
+      }
+      if (!seen.has(page)) {
+        seen.add(page);
+        validPages.push(page);
+      }
+    }
+  }
+
+  return { validPages };
+}
+
 export function validatePdfOperation(
   operation: PdfToolOperation,
   files: PdfQueueItem[],
   outputFolderPath?: string,
   outputFileName?: string,
+  splitMode: PdfSplitMode = "per-page",
+  splitPageRange = "",
 ) {
   if (operation === "merge" && files.length < 2) {
     return "Add at least two PDFs to run merge.";
@@ -164,6 +238,16 @@ export function validatePdfOperation(
 
   if ((operation === "split" || operation === "pdf-to-images") && files.length !== 1) {
     return "This operation needs exactly one source PDF file.";
+  }
+
+  if (operation === "split") {
+    const trimmedRange = splitPageRange.trim();
+    if (splitMode === "extract-range" || trimmedRange.length > 0) {
+      const rangeCheck = validatePageRangeInput(trimmedRange);
+      if (rangeCheck.error) {
+        return rangeCheck.error;
+      }
+    }
   }
 
   if (operation === "image-to-pdf" && files.length === 0) {
@@ -203,7 +287,10 @@ export function buildResultRows(result?: PdfOperationResult): ResultRow[] {
         { label: "Operation", value: "Split PDF" },
         { label: "Output folder", value: result.data.outputDir },
         { label: "Files created", value: String(result.data.generatedFiles.length), mono: true },
-        { label: "Total pages", value: String(result.data.totalPages), mono: true },
+        ...(result.data.processedPages !== undefined
+          ? [{ label: "Extracted pages", value: String(result.data.processedPages), mono: true }]
+          : []),
+        { label: "Source total pages", value: String(result.data.totalPages), mono: true },
       ];
     case "image-to-pdf":
       return [

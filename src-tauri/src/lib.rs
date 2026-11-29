@@ -29,6 +29,7 @@ pub fn run() {
             commands::write_pdf_metadata,
             commands::clear_pdf_metadata,
             commands::convert_images,
+            commands::inspect_image_exif,
             commands::generate_hash,
             commands::validate_text_input,
             commands::save_qr_export,
@@ -39,6 +40,7 @@ pub fn run() {
             commands::open_folder,
             commands::check_ytdlp_available,
             commands::fetch_ytdlp_info,
+            commands::fetch_ytdlp_playlist,
             commands::start_ytdlp_download,
             commands::cancel_ytdlp_download,
             commands::update_ytdlp

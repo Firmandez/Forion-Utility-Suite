@@ -2,6 +2,7 @@ import type {
   ImageConversionToastSummary,
   ImageConverterSnapshot,
   ImageConverterValidationResult,
+  ImageExportPreset,
   ImageQueueItem,
   ParsedResizeOptions,
 } from "./image-converter.types";
@@ -11,6 +12,76 @@ import {
 } from "./image-formats";
 
 export const IMAGE_CONVERSION_PROGRESS_EVENT = "image-conversion-progress";
+
+export const IMAGE_EXPORT_PRESETS: readonly ImageExportPreset[] = [
+  {
+    id: "web-optimized",
+    label: "Web Optimized",
+    description: "WebP lossless, 1920px max width, strip EXIF.",
+    outputFormat: "webp",
+    qualityInput: "82",
+    resizeEnabled: true,
+    resizeWidth: "1920",
+    resizeHeight: "",
+    compress: true,
+    stripMetadata: true,
+    stripOnly: false,
+  },
+  {
+    id: "social-ready",
+    label: "Social Ready",
+    description: "JPEG quality 88, 2048px max width, strip EXIF.",
+    outputFormat: "jpg",
+    qualityInput: "88",
+    resizeEnabled: true,
+    resizeWidth: "2048",
+    resizeHeight: "",
+    compress: false,
+    stripMetadata: true,
+    stripOnly: false,
+  },
+  {
+    id: "archive-lossless",
+    label: "Archive Lossless",
+    description: "PNG lossless compression, original dimensions.",
+    outputFormat: "png",
+    qualityInput: "100",
+    resizeEnabled: false,
+    resizeWidth: "",
+    resizeHeight: "",
+    compress: true,
+    stripMetadata: false,
+    stripOnly: false,
+  },
+  {
+    id: "privacy-clean-only",
+    label: "Privacy Clean Only",
+    description: "Keep original format & pixels, strip EXIF/GPS/XMP.",
+    resizeEnabled: false,
+    resizeWidth: "",
+    resizeHeight: "",
+    compress: false,
+    stripMetadata: true,
+    stripOnly: true,
+  },
+] as const;
+
+export function applyImageExportPreset(
+  currentFormat: ImageConverterSnapshot["outputFormat"],
+  preset: ImageExportPreset,
+) {
+  return {
+    outputFormat: preset.outputFormat ?? currentFormat,
+    qualityInput: preset.qualityInput ?? "88",
+    resizeEnabled: preset.resizeEnabled,
+    resizeWidth: preset.resizeWidth,
+    resizeHeight: preset.resizeHeight,
+    compress: preset.compress,
+    stripMetadata: preset.stripMetadata,
+    stripOnly: preset.stripOnly,
+    activePresetId: preset.id,
+  };
+}
 
 export function getBaseName(path: string) {
   return path.split(/[/\\]/).pop() || path;
@@ -77,7 +148,9 @@ export function clampQualityInput(value: string) {
   return String(Math.min(Math.max(parsed, 1), 100));
 }
 
-export function buildResizeOptions(snapshot: Pick<ImageConverterSnapshot, "resizeEnabled" | "resizeWidth" | "resizeHeight">): ParsedResizeOptions {
+export function buildResizeOptions(
+  snapshot: Pick<ImageConverterSnapshot, "resizeEnabled" | "resizeWidth" | "resizeHeight">,
+): ParsedResizeOptions {
   return {
     enabled: snapshot.resizeEnabled,
     width: parsePositiveInteger(snapshot.resizeWidth),
@@ -98,6 +171,10 @@ export function validateImageConversion(snapshot: ImageConverterSnapshot): Image
       valid: false,
       message: "Choose an output folder so result files have a clear destination.",
     };
+  }
+
+  if (snapshot.stripOnly) {
+    return { valid: true };
   }
 
   const format = getImageFormatDefinition(snapshot.outputFormat);
@@ -127,7 +204,11 @@ export function validateImageConversion(snapshot: ImageConverterSnapshot): Image
   return { valid: true };
 }
 
-export function summarizeConversionToast(successCount: number, failedCount: number, totalFiles: number): ImageConversionToastSummary {
+export function summarizeConversionToast(
+  successCount: number,
+  failedCount: number,
+  totalFiles: number,
+): ImageConversionToastSummary {
   if (totalFiles === 0) {
     return {
       title: "No files processed",
@@ -159,7 +240,15 @@ export function summarizeConversionToast(successCount: number, failedCount: numb
   };
 }
 
-export function describeOutputMode(outputFormat: ImageConverterSnapshot["outputFormat"], compress: boolean) {
+export function describeOutputMode(
+  outputFormat: ImageConverterSnapshot["outputFormat"],
+  compress: boolean,
+  stripOnly = false,
+) {
+  if (stripOnly) {
+    return "Losslessly strips EXIF, GPS, and XMP container metadata while keeping original format and pixels intact.";
+  }
+
   const format = getImageFormatDefinition(outputFormat);
 
   if (format.usesCompression) {

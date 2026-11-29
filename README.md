@@ -18,19 +18,19 @@
 
 Forion Utility Suite is a cross-platform, offline-first desktop utility app for Windows, Linux, and macOS. Built with React, TypeScript, Tauri v2, and Rust, core workflows run locally without requiring Node.js/Express, PHP/Laravel, or cloud APIs at runtime.
 
-Current project version: **0.8.1**.
+Current project version: **0.9.0**.
 
 ### Active Modules & Features
 
 - **Dashboard & Diagnostics**: Displays OS details, CPU architecture, local IP data, gateway status, runtime mode, and grouped quick-access utility cards (*Files & Media*, *Text & Generators*, *Network & Advanced*) with local search and category filtering.
 - **QR Generator**: Generates QR codes for text, URLs, Wi-Fi, WhatsApp, email, and vCard/contact payloads with live SVG preview, optional center logo with scan protection, and PNG/SVG export.
-- **Image Converter**: Converts and compresses batches of local images to JPEG, PNG, WebP, AVIF, BMP, TIFF, ICO, TGA, QOI, PNM, and SVG (plus Windows HEIC/HEIF decoding via bundled `libheif`) with resize controls, default output folder fallback, and Rust progress events.
-- **PDF Tools**: Merges PDFs (preserving per-page `MediaBox` and `Resources`), splits PDFs, builds PDFs from images, renders PDF pages to PNG via bundled Google PDFium, and reads, edits, or clears PDF metadata (`Info` dictionary and XMP).
+- **Image Converter**: Converts and compresses batches of local images to JPEG, PNG, WebP, AVIF, BMP, TIFF, ICO, TGA, QOI, PNM, and SVG (plus Windows HEIC/HEIF decoding via bundled `libheif`), with EXIF/GPS inspection, lossless Privacy Clean Only metadata stripping, EXIF orientation normalization, quick export presets, resize controls, default output folder fallback, and Rust progress events.
+- **PDF Tools**: Merges PDFs (preserving per-page `MediaBox` and `Resources`), splits PDFs per page or by page range extraction (`1-5, 8, 12-15`) using isolated object traversal, builds PDFs from images, renders PDF pages to PNG via bundled Google PDFium, and reads, edits, or clears PDF metadata (`Info` dictionary and XMP).
 - **Text Utilities**: Formats JSON, encodes/decodes Base64 and URLs, generates slugs, and counts characters/words locally.
-- **Hash Checker**: Computes MD5, SHA-1, and SHA-256 digests with a streaming Rust file reader and reference hash comparison.
-- **Network Toolkit**: Checks local IP details, DNS lookup, ping latency, TCP port availability, HTTP status, local subnet ARP/UDP discovery, and Windows Wi-Fi scanning with channel occupancy ratings.
+- **Hash Checker**: Computes MD5, SHA-1, and SHA-256 digests with a streaming Rust file reader, single-file reference hash verification, and side-by-side 2-file hash comparison.
+- **Network Toolkit**: Checks local IP details, DNS lookup, ping latency, TCP port availability, HTTP status, session diagnostics history (Re-run, Copy, Clear), local subnet ARP/UDP discovery, and Windows Wi-Fi scanning with channel occupancy ratings.
 - **Advanced Tools**: Includes UUID generation, timestamp conversion, regex testing, JWT decoding, and HEX/RGB/HSL color conversion.
-- **YouTube Downloader**: Downloads video or audio using bundled `yt-dlp` and `ffmpeg`/`ffprobe`, with format/quality selectors, monotonic multi-stream and merge progress tracking, cross-route persistent download state, default output folder fallback, and in-app `yt-dlp` updates.
+- **YouTube Downloader**: Downloads video or audio using bundled `yt-dlp` and `ffmpeg`/`ffprobe`, with dynamic format/resolution selection, subtitle download options, sequential multi-URL and playlist queueing, monotonic multi-stream and merge progress tracking, cross-route persistent download state, default output folder fallback, and in-app `yt-dlp` updates.
 - **Settings**: Persists theme mode (`System`, `Dark`, `Light` using Forion's natural green palette), default output folder, window geometry preferences, app metadata, and signed update checks via Tauri plugins.
 
 ### Core Tech Stack
@@ -271,19 +271,19 @@ Keep these files intact when building or distributing Forion. The app checks bun
 
 Forion Utility Suite adalah aplikasi desktop *cross-platform* dan *offline-first* untuk Windows, Linux, dan macOS. Dibangun dengan React, TypeScript, Tauri v2, dan Rust agar alur kerja utama berjalan lokal tanpa bergantung pada Node.js/Express, PHP/Laravel, atau API cloud saat runtime.
 
-Versi proyek saat ini: **0.8.1**.
+Versi proyek saat ini: **0.9.0**.
 
 ### Modul & Fitur Aktif
 
 - **Dashboard & Diagnostics**: Menampilkan detail OS, arsitektur CPU, data IP lokal, status gateway, mode runtime, serta pengelompokan kartu utilitas (*Files & Media*, *Text & Generators*, *Network & Advanced*) lengkap dengan pencarian dan filter kategori lokal.
 - **QR Generator**: Membuat QR code untuk teks, tautan, Wi-Fi, WhatsApp, email, dan vCard/kontak dengan pratinjau SVG langsung, logo tengah opsional beserta proteksi pemindaian, serta ekspor PNG/SVG.
-- **Image Converter**: Mengonversi dan mengompresi gambar lokal secara batch ke JPEG, PNG, WebP, AVIF, BMP, TIFF, ICO, TGA, QOI, PNM, dan SVG (serta dekode HEIC/HEIF di Windows lewat `libheif` yang dibundel) dengan opsi resize, fallback folder output default, dan progress event dari Rust.
-- **PDF Tools**: Menggabungkan PDF (mempertahankan `MediaBox` dan `Resources` per halaman), memecah PDF, membuat PDF dari gambar, merender halaman PDF ke PNG memakai Google PDFium yang dibundel, serta membaca, mengedit, atau menghapus metadata PDF (`Info` dictionary dan XMP).
+- **Image Converter**: Mengonversi dan mengompresi gambar lokal secara batch ke JPEG, PNG, WebP, AVIF, BMP, TIFF, ICO, TGA, QOI, PNM, dan SVG (serta dekode HEIC/HEIF di Windows lewat `libheif` yang dibundel), dilengkapi inspeksi EXIF/GPS, penghapusan metadata lossless (*Privacy Clean Only*), normalisasi orientasi EXIF, preset ekspor cepat, opsi resize, fallback folder output default, dan progress event dari Rust.
+- **PDF Tools**: Menggabungkan PDF (mempertahankan `MediaBox` dan `Resources` per halaman), memecah PDF per halaman atau ekstraksi rentang halaman (`1-5, 8, 12-15`) dengan traversal objek terisolasi, membuat PDF dari gambar, merender halaman PDF ke PNG memakai Google PDFium yang dibundel, serta membaca, mengedit, atau menghapus metadata PDF (`Info` dictionary dan XMP).
 - **Text Utilities**: Memformat JSON, encode/decode Base64 dan URL, membuat slug, serta menghitung karakter dan kata secara lokal.
-- **Hash Checker**: Menghitung checksum MD5, SHA-1, dan SHA-256 memakai pembaca streaming di Rust serta membandingkan dengan hash referensi.
-- **Network Toolkit**: Mengecek detail IP lokal, DNS lookup, latensi ping, ketersediaan port TCP, status HTTP, pemindaian subnet ARP/UDP, serta pemindai Wi-Fi dan analisis kepadatan channel di Windows.
+- **Hash Checker**: Menghitung checksum MD5, SHA-1, dan SHA-256 memakai pembaca streaming di Rust, verifikasi hash referensi, serta mode perbandingan 2 file secara berdampingan.
+- **Network Toolkit**: Mengecek detail IP lokal, DNS lookup, latensi ping, ketersediaan port TCP, status HTTP, riwayat diagnostik sesi (*Re-run*, *Copy*, *Clear*), pemindaian subnet ARP/UDP, serta pemindai Wi-Fi dan analisis kepadatan channel di Windows.
 - **Advanced Tools**: Berisi generator UUID, konversi timestamp, pengujian regex, decoding JWT, dan konversi warna HEX/RGB/HSL.
-- **YouTube Downloader**: Mengunduh video atau audio menggunakan `yt-dlp` dan `ffmpeg`/`ffprobe` yang dibundel, dengan pilihan format/kualitas, progres multi-stream dan tahap merge yang monoton, status unduhan persisten saat berpindah halaman, fallback folder output default, dan pembaruan `yt-dlp` langsung dari aplikasi.
+- **YouTube Downloader**: Mengunduh video atau audio menggunakan `yt-dlp` dan `ffmpeg`/`ffprobe` yang dibundel, dengan deteksi format/resolusi dinamis, opsi unduh subtitle, antrean sekuensial multi-URL dan playlist, progres multi-stream dan tahap merge yang monoton, status unduhan persisten saat berpindah halaman, fallback folder output default, dan pembaruan `yt-dlp` langsung dari aplikasi.
 - **Settings**: Menyimpan mode tema (`System`, `Dark`, `Light` dengan palet hijau natural Forion), folder output default, preferensi posisi/ukuran jendela, metadata aplikasi, dan pemeriksaan update bertanda tangan melalui plugin Tauri.
 
 ### Stack Utama

@@ -22,7 +22,7 @@ import type { AppBootstrapState } from "@/types/app";
 import { PdfMetadataPanel } from "./PdfMetadataPanel";
 import { PdfQueueDropZone } from "./PdfQueueDropZone";
 import { PdfResultFileList } from "./PdfResultFileList";
-import type { PdfToolOperation } from "./pdf-tools.types";
+import type { PdfSplitMode, PdfToolOperation } from "./pdf-tools.types";
 import {
   buildResultRows,
   getAcceptedExtensions,
@@ -52,6 +52,10 @@ export function PdfToolsWorkspace() {
   const [workspaceMode, setWorkspaceMode] = useState<PdfWorkspaceMode>("operations");
   const {
     operation,
+    splitMode,
+    splitPageRange,
+    splitRangeError,
+    splitSelectedCount,
     files,
     outputFolderPath,
     outputFolderSource,
@@ -68,6 +72,8 @@ export function PdfToolsWorkspace() {
     pickFiles,
     pickOutputFolder,
     setOperation,
+    setSplitMode,
+    setSplitPageRange,
     removeFile,
     moveFileUp,
     moveFileDown,
@@ -118,6 +124,55 @@ export function PdfToolsWorkspace() {
                   value={operation}
                   onChange={(event) => setOperation(event.target.value as PdfToolOperation)}
                 />
+
+                {operation === "split" ? (
+                  <div className="space-y-3 rounded-xl border border-(--border-subtle) bg-(--surface-inset) p-3">
+                    <div className="space-y-1.5">
+                      <span className="block text-[12px] font-semibold text-(--text-primary)">Split mode</span>
+                      <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Split mode">
+                        {(
+                          [
+                            { id: "per-page", label: "Split every page" },
+                            { id: "extract-range", label: "Extract page range" },
+                          ] satisfies { id: PdfSplitMode; label: string }[]
+                        ).map((option) => (
+                          <button
+                            key={option.id}
+                            type="button"
+                            aria-pressed={splitMode === option.id}
+                            disabled={status === "loading"}
+                            onClick={() => setSplitMode(option.id)}
+                            className={`min-h-11 cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--accent) disabled:cursor-not-allowed disabled:opacity-60 lg:min-h-0 ${
+                              splitMode === option.id
+                                ? "border-(--accent) bg-(--accent) text-(--on-accent)"
+                                : "border-(--border-subtle) bg-(--surface-2) text-(--text-secondary) hover:border-(--border-strong) hover:bg-(--surface-hover) hover:text-(--text-primary)"
+                            }`}
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <Input
+                      label={splitMode === "extract-range" ? "Page range (required)" : "Page range (optional)"}
+                      hint={
+                        splitMode === "extract-range"
+                          ? "Produces one merged PDF from the specified pages, e.g. 1-5, 8, 12-15."
+                          : "Leave blank to split all pages, or specify pages like 1-5, 8."
+                      }
+                      placeholder="1-5, 8, 12-15"
+                      value={splitPageRange}
+                      error={splitRangeError}
+                      onChange={(event) => setSplitPageRange(event.target.value)}
+                    />
+                    {!splitRangeError && splitSelectedCount > 0 ? (
+                      <p className="font-mono text-[11px] tabular-nums text-(--text-muted)">
+                        {splitSelectedCount} {splitSelectedCount === 1 ? "page" : "pages"} selected
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
 
                 <div className="flex flex-wrap items-end gap-2">
                   <div className="min-w-0 flex-1">

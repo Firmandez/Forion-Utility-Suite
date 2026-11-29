@@ -5,7 +5,11 @@ import type {
   PingHostResponse,
   PortCheckResponse,
   ResultRow,
-} from "@/types/app";
+} from "../../types/app";
+import {
+  MAX_NETWORK_HISTORY,
+  type NetworkHistoryEntry,
+} from "./network-toolkit.types";
 
 export function normalizePortInput(value: string) {
   return value.replace(/[^\d]/g, "").slice(0, 5);
@@ -25,6 +29,37 @@ export function parsePortInput(value: string) {
   }
 
   return parsed;
+}
+
+export function prependNetworkHistory(
+  entries: ReadonlyArray<NetworkHistoryEntry>,
+  nextEntry: NetworkHistoryEntry,
+  maxItems = MAX_NETWORK_HISTORY,
+): NetworkHistoryEntry[] {
+  return [nextEntry, ...entries.filter((entry) => entry.id !== nextEntry.id)].slice(0, maxItems);
+}
+
+export function formatHistorySummaryCopy(entry: NetworkHistoryEntry): string {
+  return [
+    `Tool: ${entry.tool.toUpperCase()}`,
+    `Target: ${entry.target}`,
+    `Params: ${entry.paramsLabel}`,
+    `Status: ${entry.status.toUpperCase()}`,
+    `Time: ${entry.timestamp}`,
+    `Summary: ${entry.summary}`,
+  ].join("\n");
+}
+
+export function formatHistoryTimestamp(iso: string): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) {
+    return iso;
+  }
+  return parsed.toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
 }
 
 export function formatLocalIpRows(result?: LocalIpResponse): ResultRow[] {

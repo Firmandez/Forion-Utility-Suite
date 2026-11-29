@@ -5,11 +5,12 @@ import { cn } from "@/lib/utils";
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   hint?: string;
+  error?: string;
   icon?: LucideIcon;
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { id, label, hint, icon: Icon, className, ...props },
+  { id, label, hint, error, icon: Icon, className, ...props },
   ref,
 ) {
   const fallbackId = useId();
@@ -32,8 +33,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         <input
           id={inputId}
           ref={ref}
+          aria-invalid={error ? true : undefined}
           className={cn(
             "forion-input h-9 w-full rounded-lg border bg-(--surface-2) px-3 text-[13px] text-(--text-primary) outline-none transition placeholder:text-(--text-muted) focus:border-(--accent) focus:ring-2 focus:ring-(--accent-soft)",
+            error && "border-(--status-danger-border)",
             Icon && "pl-9",
             isPassword && "pr-11",
             className,
@@ -55,6 +58,11 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           </button>
         ) : null}
       </div>
+      {error ? (
+        <div className="text-[11px] leading-4" style={{ color: "var(--status-danger-text)" }}>
+          {error}
+        </div>
+      ) : null}
     </label>
   );
 });

@@ -5,7 +5,7 @@ import { notify } from "@/components/ui/Toast";
 import { copyText } from "@/lib/clipboard";
 import { imageToPdf, mergePdfs, pdfToImages, splitPdf } from "@/lib/tauri";
 import type { AppBootstrapState, PdfToolsProgressResponse } from "@/types/app";
-import type { PdfOperationResult, PdfQueueItem, PdfToolOperation, PdfToolsStatus } from "./pdf-tools.types";
+import type { PdfOperationResult, PdfQueueItem, PdfSplitMode, PdfToolOperation, PdfToolsStatus } from "./pdf-tools.types";
 import {
   buildCopyPayload,
   finalizeOutputFileName,
@@ -19,11 +19,14 @@ import {
   PDF_TOOLS_PROGRESS_EVENT,
   summarizePdfToast,
   toQueueItems,
+  validatePageRangeInput,
   validatePdfOperation,
 } from "./pdf-tools.utils";
 
 interface PdfToolsState {
   operation: PdfToolOperation;
+  splitMode: PdfSplitMode;
+  splitPageRange: string;
   files: PdfQueueItem[];
   outputFolderPath?: string;
   outputFileName: string;
@@ -41,6 +44,8 @@ export function usePdfTools(bootstrap: AppBootstrapState, defaultOutputFolder?: 
   const activeOperationRef = useRef<PdfToolOperation | undefined>(undefined);
   const [state, setState] = useState<PdfToolsState>({
     operation: "merge",
+    splitMode: "per-page",
+    splitPageRange: "",
     files: [],
     outputFileName: getDefaultOutputFileName("merge"),
     status: "idle",
@@ -257,6 +262,24 @@ export function usePdfTools(bootstrap: AppBootstrapState, defaultOutputFolder?: 
     });
   });
 
+  const setSplitMode = useEffectEvent((splitMode: PdfSplitMode) => {
+    startTransition(() => {
+      setState((current) => ({
+        ...resetForEdit(current, current.files),
+        splitMode,
+      }));
+    });
+  });
+
+  const setSplitPageRange = useEffectEvent((splitPageRange: string) => {
+    startTransition(() => {
+      setState((current) => ({
+        ...resetForEdit(current, current.files),
+        splitPageRange,
+      }));
+    });
+  });
+
   const normalizeOutputFile = useEffectEvent(() => {
     startTransition(() => {
       setState((current) => ({
@@ -302,6 +325,8 @@ export function usePdfTools(bootstrap: AppBootstrapState, defaultOutputFolder?: 
       state.files,
       state.outputFolderPath?.trim() || defaultOutputFolder?.trim() || undefined,
       state.outputFileName,
+      state.splitMode,
+      state.splitPageRange,
     );
 
     if (validation) {
@@ -335,6 +360,8 @@ export function usePdfTools(bootstrap: AppBootstrapState, defaultOutputFolder?: 
         state.files,
         state.outputFolderPath?.trim() || defaultOutputFolder?.trim() || "",
         state.outputFileName,
+        state.splitMode,
+        state.splitPageRange,
       );
       const toastSummary = summarizePdfToast(result);
 
@@ -440,9 +467,20 @@ export function usePdfTools(bootstrap: AppBootstrapState, defaultOutputFolder?: 
     };
   }, [isDesktopRuntime]);
 
+  const splitRangeValidation =
+    state.operation === "split" &&
+    (state.splitMode === "extract-range" || state.splitPageRange.trim().length > 0)
+      ? validatePageRangeInput(
+          state.splitPageRange,
+          state.result?.operation === "split" ? state.result.data.totalPages : undefined,
+        )
+      : { validPages: [] as number[], error: undefined };
+
   return {
     ...state,
     isDesktopRuntime,
+    splitRangeError: splitRangeValidation.error,
+    splitSelectedCount: splitRangeValidation.validPages.length,
     outputPathPreview:
       state.operation === "merge" || state.operation === "image-to-pdf"
         ? joinOutputPath(
@@ -456,6 +494,8 @@ export function usePdfTools(bootstrap: AppBootstrapState, defaultOutputFolder?: 
     pickFiles: () => void pickFiles(),
     pickOutputFolder: () => void pickOutputFolder(),
     setOperation: (operation: PdfToolOperation) => setOperation(operation),
+    setSplitMode: (splitMode: PdfSplitMode) => setSplitMode(splitMode),
+    setSplitPageRange: (value: string) => setSplitPageRange(value),
     removeFile: (path: string) => removeFile(path),
     moveFileUp: (path: string) => moveFileUp(path),
     moveFileDown: (path: string) => moveFileDown(path),
@@ -473,6 +513,8 @@ async function executePdfOperation(
   files: PdfQueueItem[],
   outputFolderPath: string,
   outputFileName: string,
+  splitMode: PdfSplitMode,
+  splitPageRange: string,
 ): Promise<PdfOperationResult> {
   const firstFile = files[0];
 
@@ -489,7 +531,10 @@ async function executePdfOperation(
         throw new Error("Source PDF for split was not found.");
       }
 
-      const data = await splitPdf(firstFile.path, outputFolderPath);
+      const data = await splitPdf(firstFile.path, outputFolderPath, {
+        mode: splitMode,
+        pageRange: splitPageRange.trim() || undefined,
+      });
       return { operation, data };
     }
     case "image-to-pdf": {

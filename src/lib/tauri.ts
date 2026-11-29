@@ -8,6 +8,7 @@ import type {
   HashResultResponse,
   HttpStatusResponse,
   ImageConversionResponse,
+  ImageExifReport,
   ImageToPdfResponse,
   LocalIpResponse,
   PdfMergeResponse,
@@ -23,6 +24,7 @@ import type {
   YtdlpAvailability,
   YtdlpDownloadOptions,
   YtdlpDownloadResult,
+  YtdlpPlaylistInfo,
   YtdlpUpdateResult,
   YtdlpVideoInfo,
 } from "@/types/app";
@@ -79,8 +81,17 @@ export async function mergePdfs(files: string[], outputPath: string) {
   return invoke<PdfMergeResponse>("merge_pdfs", { files, outputPath });
 }
 
-export async function splitPdf(file: string, outputDir: string) {
-  return invoke<PdfSplitResponse>("split_pdf", { file, outputDir });
+export async function splitPdf(
+  file: string,
+  outputDir: string,
+  options?: { mode?: "per-page" | "extract-range"; pageRange?: string },
+) {
+  return invoke<PdfSplitResponse>("split_pdf", {
+    file,
+    outputDir,
+    mode: options?.mode,
+    pageRange: options?.pageRange?.trim() || undefined,
+  });
 }
 
 export async function imageToPdf(files: string[], outputPath: string) {
@@ -109,6 +120,10 @@ export async function generateHash(filePath: string) {
 
 export async function convertImages(options: ConvertImagesOptionsRequest) {
   return invoke<ImageConversionResponse>("convert_images", { options });
+}
+
+export async function inspectImageExif(path: string) {
+  return invoke<ImageExifReport>("inspect_image_exif", { path });
 }
 
 export async function saveQrExport(outputPath: string, extension: "png" | "svg", dataBase64: string) {
@@ -143,6 +158,10 @@ export async function checkYtdlpAvailable() {
 
 export async function fetchYtdlpInfo(url: string) {
   return invoke<YtdlpVideoInfo>("fetch_ytdlp_info", { url });
+}
+
+export async function fetchYtdlpPlaylist(url: string) {
+  return invoke<YtdlpPlaylistInfo>("fetch_ytdlp_playlist", { url });
 }
 
 export async function startYtdlpDownload(options: YtdlpDownloadOptions) {

@@ -1,12 +1,12 @@
 use crate::error::AppError;
 use crate::models::{
     ActiveWifiInterface, AppBootstrapPayload, ConvertImagesOptionsPayload, DnsLookupPayload,
-    HashResultPayload, HttpStatusPayload, ImageConversionResponsePayload,
+    HashResultPayload, HttpStatusPayload, ImageConversionResponsePayload, ImageExifReportPayload,
     ImageToPdfResponsePayload, LocalIpPayload, PdfMergeResponsePayload, PdfMetadataPayload,
     PdfMetadataUpdatePayload, PdfSplitResponsePayload, PdfToImagesResponsePayload, PingHostPayload,
     PortCheckPayload, SubnetScanResponse, SystemInfoPayload, WifiNetwork,
-    YtdlpAvailabilityPayload, YtdlpDownloadOptions, YtdlpDownloadResult, YtdlpUpdateResult,
-    YtdlpVideoInfo,
+    YtdlpAvailabilityPayload, YtdlpDownloadOptions, YtdlpDownloadResult, YtdlpPlaylistInfo,
+    YtdlpUpdateResult, YtdlpVideoInfo,
 };
 use crate::services::YtdlpState;
 use crate::pdf_tools::{
@@ -16,7 +16,7 @@ use crate::pdf_tools::{
 use crate::services::{
     build_bootstrap_payload, build_local_ip_payload, build_system_info_payload,
     check_http_status_payload, check_port_payload, convert_images_payload, dns_lookup_payload,
-    generate_hash_payload, ping_host_payload, save_qr_export_payload,
+    generate_hash_payload, inspect_image_exif_payload, ping_host_payload, save_qr_export_payload,
 };
 
 #[tauri::command]
@@ -70,8 +70,10 @@ pub async fn split_pdf(
     window: tauri::Window,
     file: String,
     output_dir: String,
+    mode: Option<String>,
+    page_range: Option<String>,
 ) -> Result<PdfSplitResponsePayload, AppError> {
-    split_pdf_payload(window, file, output_dir)
+    split_pdf_payload(window, file, output_dir, mode, page_range)
         .await
         .map_err(Into::into)
 }
@@ -140,6 +142,11 @@ pub async fn convert_images(
     convert_images_payload(window, options)
         .await
         .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn inspect_image_exif(path: String) -> Result<ImageExifReportPayload, AppError> {
+    inspect_image_exif_payload(path).await.map_err(Into::into)
 }
 
 #[tauri::command]
@@ -226,6 +233,16 @@ pub async fn fetch_ytdlp_info(
     url: String,
 ) -> Result<YtdlpVideoInfo, AppError> {
     crate::services::fetch_ytdlp_info_payload(&app_handle, url)
+        .await
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn fetch_ytdlp_playlist(
+    app_handle: tauri::AppHandle,
+    url: String,
+) -> Result<YtdlpPlaylistInfo, AppError> {
+    crate::services::fetch_ytdlp_playlist_payload(&app_handle, url)
         .await
         .map_err(Into::into)
 }

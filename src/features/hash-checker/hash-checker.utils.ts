@@ -1,5 +1,9 @@
-import type { HashResultResponse } from "@/types/app";
-import type { HashCompareState } from "./hash-checker.types";
+import type { HashResultResponse } from "../../types/app";
+import type {
+  DualFileHashComparison,
+  HashAlgorithm,
+  HashCompareState,
+} from "./hash-checker.types";
 
 export const HASH_PROGRESS_EVENT = "hash-progress";
 
@@ -29,9 +33,7 @@ export function compareReferenceHash(referenceHash: string, result?: HashResultR
   };
 
   const matchedAlgorithm = (Object.entries(matches).find(([, value]) => value)?.[0] ?? undefined) as
-    | "md5"
-    | "sha1"
-    | "sha256"
+    | HashAlgorithm
     | undefined;
 
   return {
@@ -39,6 +41,32 @@ export function compareReferenceHash(referenceHash: string, result?: HashResultR
     normalizedInput,
     matchedAlgorithm,
     matches,
+  };
+}
+
+export function compareFileHashes(
+  resultA?: HashResultResponse,
+  resultB?: HashResultResponse,
+): DualFileHashComparison {
+  if (!resultA || !resultB) {
+    return {
+      status: "idle",
+      matches: { md5: false, sha1: false, sha256: false },
+      allMatch: false,
+    };
+  }
+
+  const matches: Record<HashAlgorithm, boolean> = {
+    md5: resultA.md5.toLowerCase() === resultB.md5.toLowerCase(),
+    sha1: resultA.sha1.toLowerCase() === resultB.sha1.toLowerCase(),
+    sha256: resultA.sha256.toLowerCase() === resultB.sha256.toLowerCase(),
+  };
+
+  const allMatch = matches.md5 && matches.sha1 && matches.sha256;
+  return {
+    status: allMatch ? "match" : "mismatch",
+    matches,
+    allMatch,
   };
 }
 

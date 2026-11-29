@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fs::{self, File};
 use std::io::BufWriter;
 use std::path::{Path, PathBuf};
@@ -221,30 +221,293 @@ pub async fn split_pdf_payload(
     window: tauri::Window,
     file: String,
     output_dir: String,
+    mode: Option<String>,
+    page_range: Option<String>,
 ) -> anyhow::Result<PdfSplitResponsePayload> {
     let app_handle = window.app_handle().clone();
     let window_label = window.label().to_string();
 
     tokio::task::spawn_blocking(move || {
-        split_pdf_blocking(&file, &output_dir, |item_name, completed, total, message| {
-            emit_pdf_tools_progress(
-                &app_handle,
-                &window_label,
-                "split",
-                item_name,
-                completed,
-                total,
-                message,
-            )
-        })
+        split_pdf_blocking(
+            &file,
+            &output_dir,
+            mode.as_deref(),
+            page_range.as_deref(),
+            |item_name, completed, total, message| {
+                emit_pdf_tools_progress(
+                    &app_handle,
+                    &window_label,
+                    "split",
+                    item_name,
+                    completed,
+                    total,
+                    message,
+                )
+            },
+        )
     })
     .await
     .context("PDF split worker panicked before completing.")?
 }
 
+/// Parses a comma-separated 1-based page specification such as `"1-5, 8, 12-15"`
+/// into an ordered, deduplicated list of page numbers within `1..=total_pages`.
+pub fn parse_page_range(spec: &str, total_pages: usize) -> anyhow::Result<Vec<u32>> {
+    if total_pages == 0 {
+        bail!("Cannot resolve page range for an empty PDF.");
+    }
+
+    let trimmed = spec.trim();
+    if trimmed.is_empty() {
+        bail!("Page range cannot be empty.");
+    }
+
+    let max_page = u32::try_from(total_pages).unwrap_or(u32::MAX);
+    let mut selected = Vec::new();
+    let mut seen = HashSet::new();
+
+    for raw_token in trimmed.split(',') {
+        let token = raw_token.trim();
+        if token.is_empty() {
+            bail!("Page range contains an empty entry.");
+        }
+
+        if let Some((start_raw, end_raw)) = token.split_once('-') {
+            if end_raw.contains('-') {
+                bail!("Invalid range token: {token}");
+            }
+            let start = start_raw
+                .trim()
+                .parse::<u32>()
+                .with_context(|| format!("Invalid start page in range: {token}"))?;
+            let end = end_raw
+                .trim()
+                .parse::<u32>()
+                .with_context(|| format!("Invalid end page in range: {token}"))?;
+
+            if start == 0 || end == 0 {
+                bail!("Page numbers must start at 1 (got {token}).");
+            }
+            if start > end {
+                bail!("Page range cannot be reversed ({start}-{end}).");
+            }
+            if end > max_page {
+                bail!("Page {end} exceeds document total of {total_pages} pages.");
+            }
+
+            for page in start..=end {
+                if seen.insert(page) {
+                    selected.push(page);
+                }
+            }
+        } else {
+            let page = token
+                .parse::<u32>()
+                .with_context(|| format!("Invalid page number: {token}"))?;
+            if page == 0 {
+                bail!("Page numbers must start at 1.");
+            }
+            if page > max_page {
+                bail!("Page {page} exceeds document total of {total_pages} pages.");
+            }
+            if seen.insert(page) {
+                selected.push(page);
+            }
+        }
+    }
+
+    Ok(selected)
+}
+
+fn collect_object_references(object: &Object, queue: &mut VecDeque<ObjectId>) {
+    match object {
+        Object::Reference(id) => queue.push_back(*id),
+        Object::Array(items) => {
+            for item in items {
+                collect_object_references(item, queue);
+            }
+        }
+        Object::Dictionary(dict) => {
+            for (_, value) in dict.iter() {
+                collect_object_references(value, queue);
+            }
+        }
+        Object::Stream(stream) => {
+            for (_, value) in stream.dict.iter() {
+                collect_object_references(value, queue);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn rewrite_object_references(object: &mut Object, id_map: &HashMap<ObjectId, ObjectId>) {
+    match object {
+        Object::Reference(id) => {
+            if let Some(&mapped_id) = id_map.get(id) {
+                *id = mapped_id;
+            } else {
+                *object = Object::Null;
+            }
+        }
+        Object::Array(items) => {
+            for item in items.iter_mut() {
+                rewrite_object_references(item, id_map);
+            }
+        }
+        Object::Dictionary(dict) => {
+            for (_, value) in dict.iter_mut() {
+                rewrite_object_references(value, id_map);
+            }
+        }
+        Object::Stream(stream) => {
+            for (_, value) in stream.dict.iter_mut() {
+                rewrite_object_references(value, id_map);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Builds a standalone `lopdf::Document` containing only `page_numbers` and their reachable objects,
+/// avoiding $O(N^2)$ full-document cloning during splits.
+fn build_document_from_pages_with_map(
+    source: &Document,
+    source_pages: &BTreeMap<u32, ObjectId>,
+    page_numbers: &[u32],
+) -> anyhow::Result<Document> {
+    if page_numbers.is_empty() {
+        bail!("At least one page number is required.");
+    }
+
+    let mut dest = Document::with_version(source.version.clone());
+    let pages_id = dest.new_object_id();
+    let catalog_id = dest.new_object_id();
+
+    let mut id_map: HashMap<ObjectId, ObjectId> = HashMap::new();
+    let mut queue: VecDeque<ObjectId> = VecDeque::new();
+    let mut page_entries: Vec<(ObjectId, lopdf::Dictionary)> =
+        Vec::with_capacity(page_numbers.len());
+
+    // Pre-allocate destination IDs for target pages so self-references (e.g. /P) map cleanly.
+    for &page_number in page_numbers {
+        let &src_page_id = source_pages
+            .get(&page_number)
+            .ok_or_else(|| anyhow!("Page {page_number} was not found in the PDF."))?;
+        let src_dict = source
+            .get_object(src_page_id)
+            .and_then(|obj| obj.as_dict())
+            .with_context(|| format!("Failed to read page {page_number} dictionary."))?;
+
+        let mut page_dict = src_dict.clone();
+        apply_inherited_page_attributes(source, &mut page_dict);
+        page_dict.remove(b"Parent");
+        page_dict.remove(b"B");
+        page_dict.remove(b"StructParents");
+
+        let dest_page_id = dest.new_object_id();
+        id_map.insert(src_page_id, dest_page_id);
+
+        for (_, value) in page_dict.iter() {
+            collect_object_references(value, &mut queue);
+        }
+
+        page_entries.push((dest_page_id, page_dict));
+    }
+
+    let mut cloned_objects: Vec<(ObjectId, Object)> = Vec::new();
+    let mut skipped_ids: HashSet<ObjectId> = HashSet::new();
+
+    while let Some(old_id) = queue.pop_front() {
+        if id_map.contains_key(&old_id) || skipped_ids.contains(&old_id) {
+            continue;
+        }
+
+        let Ok(src_object) = source.get_object(old_id) else {
+            skipped_ids.insert(old_id);
+            continue;
+        };
+
+        // Never drag sibling Page trees or Catalog objects into extracted documents.
+        if matches!(
+            src_object.type_name().unwrap_or(b""),
+            b"Page" | b"Pages" | b"Catalog"
+        ) {
+            skipped_ids.insert(old_id);
+            continue;
+        }
+
+        let new_id = dest.new_object_id();
+        id_map.insert(old_id, new_id);
+
+        let cloned = src_object.clone();
+        collect_object_references(&cloned, &mut queue);
+        cloned_objects.push((new_id, cloned));
+    }
+
+    for (new_id, mut object) in cloned_objects {
+        rewrite_object_references(&mut object, &id_map);
+        dest.objects.insert(new_id, object);
+    }
+
+    let mut kid_refs = Vec::with_capacity(page_entries.len());
+    for (dest_page_id, mut page_dict) in page_entries {
+        let mut dict_obj = Object::Dictionary(std::mem::take(&mut page_dict));
+        rewrite_object_references(&mut dict_obj, &id_map);
+        if let Ok(dict) = dict_obj.as_dict_mut() {
+            dict.set("Parent", Object::Reference(pages_id));
+        }
+        dest.objects.insert(dest_page_id, dict_obj);
+        kid_refs.push(Object::Reference(dest_page_id));
+    }
+
+    let mut pages_dict = lopdf::Dictionary::new();
+    pages_dict.set("Type", Object::Name(b"Pages".to_vec()));
+    pages_dict.set("Count", Object::Integer(kid_refs.len() as i64));
+    pages_dict.set("Kids", Object::Array(kid_refs));
+    dest.objects
+        .insert(pages_id, Object::Dictionary(pages_dict));
+
+    let mut catalog_dict = lopdf::Dictionary::new();
+    catalog_dict.set("Type", Object::Name(b"Catalog".to_vec()));
+    catalog_dict.set("Pages", Object::Reference(pages_id));
+    dest.objects
+        .insert(catalog_id, Object::Dictionary(catalog_dict));
+
+    dest.trailer.set("Root", Object::Reference(catalog_id));
+    Ok(dest)
+}
+
+fn sanitize_range_tag(spec: &str) -> String {
+    let mut tag = String::with_capacity(spec.len().min(40));
+    let mut prev_underscore = false;
+
+    for ch in spec.trim().chars() {
+        if ch.is_ascii_alphanumeric() || ch == '-' {
+            tag.push(ch);
+            prev_underscore = false;
+        } else if !prev_underscore {
+            tag.push('_');
+            prev_underscore = true;
+        }
+        if tag.len() >= 40 {
+            break;
+        }
+    }
+
+    let trimmed = tag.trim_matches('_').to_string();
+    if trimmed.is_empty() {
+        "selection".to_string()
+    } else {
+        trimmed
+    }
+}
+
 fn split_pdf_blocking<F>(
     file: &str,
     output_dir: &str,
+    mode: Option<&str>,
+    page_range: Option<&str>,
     mut on_progress: F,
 ) -> anyhow::Result<PdfSplitResponsePayload>
 where
@@ -258,34 +521,65 @@ where
         bail!("The selected PDF does not contain any pages to split.");
     }
 
+    let split_mode = match mode.map(str::trim).filter(|m| !m.is_empty()) {
+        None | Some("per-page") => "per-page",
+        Some("extract-range") => "extract-range",
+        Some(other) => bail!("Unsupported split mode: {other}"),
+    };
+
     let output_dir_path = PathBuf::from(output_dir);
     ensure_directory(&output_dir_path)?;
 
     let total_pages = pages.len();
-    if total_pages > 200 {
-        eprintln!(
-            "[forion/pdf] Splitting {total_pages} pages: this may take a moment for large documents."
-        );
-    }
-
     let digits = total_pages.to_string().len().max(3);
     let source_stem = get_file_stem(file, "document");
-    let page_numbers: Vec<u32> = pages.keys().copied().collect();
-    let mut generated_files = Vec::with_capacity(total_pages);
 
-    on_progress(&get_base_name(file), 0, total_pages, "Preparing PDF split")?;
+    let target_pages: Vec<u32> = match page_range.map(str::trim).filter(|r| !r.is_empty()) {
+        Some(spec) => parse_page_range(spec, total_pages)?,
+        None => {
+            if split_mode == "extract-range" {
+                bail!("Enter a page range (for example, 1-5, 8) before extracting.");
+            }
+            pages.keys().copied().collect()
+        }
+    };
 
-    for (index, &page_number) in page_numbers.iter().enumerate() {
-        let mut split_document = source_document.clone();
-        let pages_to_delete: Vec<u32> = page_numbers
-            .iter()
-            .copied()
-            .filter(|&candidate| candidate != page_number)
-            .collect();
+    if split_mode == "extract-range" {
+        let total_selected = target_pages.len();
+        on_progress(&get_base_name(file), 0, 1, "Extracting selected page range")?;
 
-        split_document.delete_pages(&pages_to_delete);
-        split_document.prune_objects();
-        split_document.renumber_objects();
+        let mut extracted_doc =
+            build_document_from_pages_with_map(&source_document, &pages, &target_pages)?;
+        let tag = sanitize_range_tag(page_range.unwrap_or("selection"));
+        let output_path = output_dir_path.join(format!("{source_stem}-pages-{tag}.pdf"));
+
+        extracted_doc.save(&output_path).with_context(|| {
+            format!("Failed to save extracted PDF to {}.", output_path.display())
+        })?;
+
+        on_progress(
+            &format!("{total_selected} pages"),
+            1,
+            1,
+            &format!("Extracted {total_selected} pages"),
+        )?;
+
+        return Ok(PdfSplitResponsePayload {
+            output_dir: output_dir.to_string(),
+            generated_files: vec![output_path.to_string_lossy().into_owned()],
+            total_pages,
+            processed_pages: total_selected,
+        });
+    }
+
+    let total_selected = target_pages.len();
+    let mut generated_files = Vec::with_capacity(total_selected);
+
+    on_progress(&get_base_name(file), 0, total_selected, "Preparing PDF split")?;
+
+    for (index, &page_number) in target_pages.iter().enumerate() {
+        let mut split_document =
+            build_document_from_pages_with_map(&source_document, &pages, &[page_number])?;
 
         let output_path =
             build_split_output_path(&output_dir_path, &source_stem, page_number, digits);
@@ -299,7 +593,7 @@ where
         on_progress(
             &format!("Page {page_number}"),
             index + 1,
-            total_pages,
+            total_selected,
             &format!("Saved page {page_number}"),
         )?;
     }
@@ -308,6 +602,7 @@ where
         output_dir: output_dir.to_string(),
         generated_files,
         total_pages,
+        processed_pages: total_selected,
     })
 }
 
@@ -1453,16 +1748,132 @@ mod tests {
         let split_result = split_pdf_blocking(
             combined.to_string_lossy().as_ref(),
             split_dir.to_string_lossy().as_ref(),
+            None,
+            None,
             |_, _, _, _| Ok(()),
         )
         .expect("split should succeed");
 
         assert_eq!(split_result.total_pages, 2);
+        assert_eq!(split_result.processed_pages, 2);
         assert_eq!(split_result.generated_files.len(), 2);
         for generated in &split_result.generated_files {
             let doc = Document::load(generated).expect("split page should load");
             assert_eq!(doc.get_pages().len(), 1);
         }
+
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn parse_page_range_validates_bounds_deduplicates_and_rejects_bad_tokens() {
+        assert_eq!(
+            parse_page_range("1-3, 5, 3-4, 7-8", 10).expect("valid spec"),
+            vec![1, 2, 3, 5, 4, 7, 8]
+        );
+        assert!(parse_page_range("", 5).is_err());
+        assert!(parse_page_range("0", 5).is_err());
+        assert!(parse_page_range("5-2", 5).is_err());
+        assert!(parse_page_range("1-6", 5).is_err());
+        assert!(parse_page_range("1,,3", 5).is_err());
+        assert!(parse_page_range("abc", 5).is_err());
+    }
+
+    #[test]
+    fn split_pdf_extracts_isolated_pages_and_ranges_with_inherited_resources() {
+        let temp_dir = env::temp_dir().join(format!("forion-pdf-range-{}", Uuid::new_v4()));
+        fs::create_dir_all(&temp_dir).expect("temp dir should be created");
+        let source_path = temp_dir.join("multi.pdf");
+
+        let mut doc = Document::with_version("1.5");
+        let pages_id = doc.new_object_id();
+        let font_id = doc.add_object(lopdf::Dictionary::from_iter(vec![
+            ("Type", Object::Name(b"Font".to_vec())),
+            ("Subtype", Object::Name(b"Type1".to_vec())),
+            ("BaseFont", Object::Name(b"Helvetica".to_vec())),
+        ]));
+        let resources_id = doc.add_object(lopdf::Dictionary::from_iter(vec![(
+            "Font",
+            Object::Dictionary(lopdf::Dictionary::from_iter(vec![(
+                "F1",
+                Object::Reference(font_id),
+            )])),
+        )]));
+
+        let mut kids = Vec::new();
+        for idx in 1..=5 {
+            let content = doc.add_object(lopdf::Stream::new(
+                lopdf::Dictionary::new(),
+                format!("BT /F1 12 Tf 10 10 Td (Page {idx}) Tj ET").into_bytes(),
+            ));
+            let mut page_dict = lopdf::Dictionary::new();
+            page_dict.set("Type", Object::Name(b"Page".to_vec()));
+            page_dict.set("Parent", Object::Reference(pages_id));
+            page_dict.set("Contents", Object::Reference(content));
+            let page_id = doc.add_object(Object::Dictionary(page_dict));
+            kids.push(Object::Reference(page_id));
+        }
+
+        let mut pages_dict = lopdf::Dictionary::new();
+        pages_dict.set("Type", Object::Name(b"Pages".to_vec()));
+        pages_dict.set("Count", Object::Integer(5));
+        pages_dict.set("Kids", Object::Array(kids));
+        pages_dict.set(
+            "MediaBox",
+            Object::Array(vec![
+                Object::Integer(0),
+                Object::Integer(0),
+                Object::Integer(595),
+                Object::Integer(842),
+            ]),
+        );
+        pages_dict.set("Resources", Object::Reference(resources_id));
+        doc.objects.insert(pages_id, Object::Dictionary(pages_dict));
+
+        let catalog_id = doc.add_object(lopdf::Dictionary::from_iter(vec![
+            ("Type", Object::Name(b"Catalog".to_vec())),
+            ("Pages", Object::Reference(pages_id)),
+        ]));
+        doc.trailer.set("Root", Object::Reference(catalog_id));
+        doc.save(&source_path).expect("multi-page PDF should save");
+
+        let source_obj_count = doc.objects.len();
+
+        let per_page_dir = temp_dir.join("per_page");
+        let per_page_res = split_pdf_blocking(
+            source_path.to_string_lossy().as_ref(),
+            per_page_dir.to_string_lossy().as_ref(),
+            Some("per-page"),
+            Some("2, 4"),
+            |_, _, _, _| Ok(()),
+        )
+        .expect("per-page subset split should succeed");
+        assert_eq!(per_page_res.generated_files.len(), 2);
+        assert_eq!(per_page_res.processed_pages, 2);
+
+        for generated in &per_page_res.generated_files {
+            let split_doc = Document::load(generated).expect("split PDF should load");
+            assert_eq!(split_doc.get_pages().len(), 1);
+            assert!(
+                split_doc.objects.len() < source_obj_count,
+                "single split page should isolate reachable objects"
+            );
+        }
+
+        let range_dir = temp_dir.join("extract");
+        let range_res = split_pdf_blocking(
+            source_path.to_string_lossy().as_ref(),
+            range_dir.to_string_lossy().as_ref(),
+            Some("extract-range"),
+            Some("1-2, 5"),
+            |_, _, _, _| Ok(()),
+        )
+        .expect("extract-range should succeed");
+        assert_eq!(range_res.generated_files.len(), 1);
+        assert_eq!(range_res.processed_pages, 3);
+        let extracted_doc =
+            Document::load(&range_res.generated_files[0]).expect("extracted PDF should load");
+        assert_eq!(extracted_doc.get_pages().len(), 3);
 
         let _ = fs::remove_dir_all(&temp_dir);
     }

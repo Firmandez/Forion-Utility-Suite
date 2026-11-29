@@ -1,13 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
+  AlertTriangle,
   ClipboardCopy,
+  Clock,
   Globe2,
+  History,
   LocateFixed,
   Radar,
   RefreshCw,
+  RotateCcw,
   Server,
   ShieldAlert,
+  Trash2,
   Wifi,
   Cpu,
   Laptop,
@@ -18,6 +23,8 @@ import {
   Copy,
   Signal,
   CheckCircle2,
+  X,
+  XCircle,
 } from "lucide-react";
 import { useOutletContext } from "react-router-dom";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -34,6 +41,7 @@ import type { AppBootstrapState, DiscoveredDevice, WifiNetwork } from "@/types/a
 import {
   formatDnsCopy,
   formatDnsRows,
+  formatHistoryTimestamp,
   formatHttpCopy,
   formatHttpRows,
   formatLocalIpCopy,
@@ -73,6 +81,7 @@ export function NetworkToolkitWorkspace() {
     subnet,
     wifiNetworks,
     activeWifi,
+    history,
     isDesktopRuntime,
     setDnsDomain,
     setPingHost,
@@ -85,6 +94,10 @@ export function NetworkToolkitWorkspace() {
     runPingHost,
     runPortCheck,
     runHttpStatusCheck,
+    rerunHistoryEntry,
+    copyHistorySummary,
+    removeHistoryEntry,
+    clearHistory,
     runSubnetScan,
     loadWifiNetworks,
     refreshActiveWifi,
@@ -592,6 +605,132 @@ export function NetworkToolkitWorkspace() {
                 )}
               </div>
             </div>
+          </PageSection>
+
+          <PageSection
+            title="Session History"
+            description="Recent DNS, Ping, Port, and HTTP checks from this session (max 25)."
+            actions={
+              <Button
+                variant="outline"
+                size="sm"
+                leadingIcon={Trash2}
+                onClick={clearHistory}
+                disabled={history.length === 0}
+                className="min-h-11 lg:min-h-0"
+              >
+                Clear all
+              </Button>
+            }
+          >
+            {history.length === 0 ? (
+              <EmptyState
+                icon={History}
+                title="No checks run in this session yet"
+                description="Run DNS lookup, Ping, Port Check, or HTTP Status above to record entries here."
+              />
+            ) : (
+              <div className="space-y-2">
+                {history.map((entry) => {
+                  const statusBadge =
+                    entry.status === "success"
+                      ? {
+                          label: "Pass",
+                          icon: CheckCircle2,
+                          style: {
+                            backgroundColor: "var(--status-ok-bg)",
+                            borderColor: "var(--status-ok-border)",
+                            color: "var(--status-ok-text)",
+                          },
+                        }
+                      : entry.status === "warning"
+                        ? {
+                            label: "Warning",
+                            icon: AlertTriangle,
+                            style: {
+                              backgroundColor: "var(--status-warn-bg)",
+                              borderColor: "var(--status-warn-border)",
+                              color: "var(--status-warn-text)",
+                            },
+                          }
+                        : {
+                            label: "Error",
+                            icon: XCircle,
+                            style: {
+                              backgroundColor: "var(--status-danger-bg)",
+                              borderColor: "var(--status-danger-border)",
+                              color: "var(--status-danger-text)",
+                            },
+                          };
+                  const StatusIcon = statusBadge.icon;
+
+                  return (
+                    <div
+                      key={entry.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-(--surface-2) px-3 py-2.5"
+                    >
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded border border-(--border-strong) bg-(--surface-3) px-1.5 py-0.5 text-[10px] font-semibold uppercase text-(--text-primary)">
+                            {entry.tool}
+                          </span>
+                          <span
+                            style={statusBadge.style}
+                            className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                          >
+                            <StatusIcon className="size-3" />
+                            {statusBadge.label}
+                          </span>
+                          <span className="truncate font-mono text-xs font-semibold text-(--text-primary)">
+                            {entry.target}
+                          </span>
+                          <span className="text-[11px] text-(--text-muted)">
+                            {entry.paramsLabel}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[11px] text-(--text-muted)">
+                            <Clock className="size-3" />
+                            {formatHistoryTimestamp(entry.timestamp)}
+                          </span>
+                        </div>
+                        <div className="truncate text-xs text-(--text-secondary)">
+                          {entry.summary}
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => rerunHistoryEntry(entry)}
+                          disabled={!isDesktopRuntime}
+                          aria-label={`Re-run ${entry.tool} check for ${entry.target}`}
+                          className="inline-flex min-h-11 items-center gap-1 rounded-md border bg-(--surface-1) px-2.5 py-1 text-xs font-medium text-(--text-secondary) transition hover:border-(--border-strong) hover:text-(--text-primary) disabled:cursor-not-allowed disabled:opacity-50 lg:min-h-0"
+                        >
+                          <RotateCcw className="size-3.5" />
+                          Re-run
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => copyHistorySummary(entry)}
+                          aria-label={`Copy ${entry.tool} history summary`}
+                          className="inline-flex min-h-11 items-center gap-1 rounded-md border bg-(--surface-1) px-2.5 py-1 text-xs font-medium text-(--text-secondary) transition hover:border-(--border-strong) hover:text-(--text-primary) lg:min-h-0"
+                        >
+                          <Copy className="size-3.5" />
+                          Copy
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeHistoryEntry(entry.id)}
+                          aria-label={`Remove ${entry.target} from history`}
+                          className="inline-flex min-h-11 items-center justify-center rounded-md border bg-(--surface-1) px-2 py-1 text-xs text-(--text-secondary) transition hover:border-(--border-strong) hover:text-(--text-primary) lg:min-h-0"
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </PageSection>
         </div>
       )}

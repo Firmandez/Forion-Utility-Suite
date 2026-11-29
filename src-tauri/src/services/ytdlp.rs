@@ -12,16 +12,18 @@ use tokio::sync::Mutex;
 
 use crate::models::{
     YtdlpAvailabilityPayload, YtdlpDownloadOptions, YtdlpDownloadResult, YtdlpFormatInfo,
-    YtdlpProgressPayload, YtdlpUpdateResult, YtdlpVideoInfo,
+    YtdlpPlaylistInfo, YtdlpPlaylistItem, YtdlpProgressPayload, YtdlpUpdateResult, YtdlpVideoInfo,
 };
 
 const YTDLP_PROGRESS_EVENT: &str = "ytdlp-download-progress";
+const MAX_PLAYLIST_ENTRIES: usize = 100;
 
 /// Relative path from the resource directory to the bundled tools folder.
 const TOOLS_SUBDIR: &str = "resources/tools/yt-dlp";
 
 static PROGRESS_RE: OnceLock<Regex> = OnceLock::new();
 static PROGRESS_SIMPLE_RE: OnceLock<Regex> = OnceLock::new();
+static SUBTITLE_LANG_RE: OnceLock<Regex> = OnceLock::new();
 
 /// Shared state to track active yt-dlp child processes for cancellation.
 #[derive(Default)]
@@ -174,6 +176,10 @@ pub async fn fetch_ytdlp_info_payload(
         cmd.arg(ffmpeg_dir);
     }
 
+    if let Some(js_runtime) = resolve_fallback_js_runtime() {
+        cmd.args(["--js-runtimes", js_runtime]);
+    }
+
     cmd.arg("--");
     cmd.arg(&url);
 
@@ -190,11 +196,12 @@ pub async fn fetch_ytdlp_info_payload(
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
-        let error_msg = stderr
+        let raw_msg = stderr
             .lines()
             .find(|line| line.contains("ERROR"))
             .unwrap_or("yt-dlp failed to fetch video information.")
             .trim();
+        let error_msg = format_ytdlp_error_with_hint(raw_msg, &stderr);
         bail!("{error_msg}");
     }
 
@@ -204,9 +211,167 @@ pub async fn fetch_ytdlp_info_payload(
     parse_video_info(&json)
 }
 
+/// Fetch bounded playlist entries using `yt-dlp --flat-playlist --dump-single-json`.
+pub async fn fetch_ytdlp_playlist_payload(
+    app_handle: &tauri::AppHandle,
+    url: String,
+) -> anyhow::Result<YtdlpPlaylistInfo> {
+    validate_url(&url)?;
+
+    let ytdlp_path = resolve_tool_path(
+        app_handle,
+        if cfg!(target_os = "windows") {
+            "yt-dlp.exe"
+        } else {
+            "yt-dlp"
+        },
+    );
+
+    let mut cmd = TokioCommand::new(&ytdlp_path);
+    cmd.args([
+        "--flat-playlist",
+        "--dump-single-json",
+        "--no-warnings",
+        "--playlist-end",
+    ]);
+    cmd.arg(MAX_PLAYLIST_ENTRIES.to_string());
+    cmd.arg("--");
+    cmd.arg(&url);
+
+    #[cfg(target_os = "windows")]
+    {
+        cmd.creation_flags(0x08000000);
+    }
+    cmd.kill_on_drop(true);
+
+    let output = tokio::time::timeout(std::time::Duration::from_secs(45), cmd.output())
+        .await
+        .context("yt-dlp timed out while fetching playlist entries")?
+        .context("Failed to run yt-dlp. Is it installed and in PATH?")?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let raw_msg = stderr
+            .lines()
+            .find(|line| line.contains("ERROR"))
+            .unwrap_or("yt-dlp failed to fetch playlist information.")
+            .trim();
+        let error_msg = format_ytdlp_error_with_hint(raw_msg, &stderr);
+        bail!("{error_msg}");
+    }
+
+    let json: Value =
+        serde_json::from_slice(&output.stdout).context("Failed to parse yt-dlp playlist JSON")?;
+
+    parse_playlist_info(&json)
+}
+
 // ---------------------------------------------------------------------------
 // Parse helpers
 // ---------------------------------------------------------------------------
+
+fn parse_height_from_resolution(resolution: Option<&str>) -> Option<u64> {
+    let raw = resolution?.trim();
+    if let Some((_, right)) = raw.split_once('x') {
+        if let Ok(height) = right.trim().parse::<u64>() {
+            if height > 0 {
+                return Some(height);
+            }
+        }
+    }
+    let digits: String = raw
+        .trim_end_matches(|ch: char| ch == 'p' || ch == 'P')
+        .chars()
+        .collect();
+    if !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()) {
+        return digits.parse::<u64>().ok().filter(|&h| h > 0);
+    }
+    None
+}
+
+fn parse_playlist_info(json: &Value) -> anyhow::Result<YtdlpPlaylistInfo> {
+    let title = json["title"]
+        .as_str()
+        .unwrap_or("Playlist")
+        .to_string();
+    let webpage_url = json["webpage_url"].as_str().map(ToOwned::to_owned);
+    let root_entries = json["entries"]
+        .as_array()
+        .ok_or_else(|| anyhow!("The provided URL did not return playlist entries."))?;
+
+    let mut entries = Vec::new();
+    let mut valid_total = 0_usize;
+
+    for (index, item) in root_entries.iter().enumerate() {
+        if item.is_null() {
+            continue;
+        }
+        let id = item["id"]
+            .as_str()
+            .map(ToOwned::to_owned)
+            .unwrap_or_else(|| format!("item-{}", index + 1));
+        let item_title = item["title"]
+            .as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("Untitled video")
+            .to_string();
+
+        let item_url = item["webpage_url"]
+            .as_str()
+            .or_else(|| item["url"].as_str())
+            .map(str::trim)
+            .filter(|u| u.starts_with("http://") || u.starts_with("https://"))
+            .map(ToOwned::to_owned)
+            .or_else(|| {
+                let raw_id = item["id"].as_str().map(str::trim).filter(|s| !s.is_empty())?;
+                let ie_key = item["ie_key"]
+                    .as_str()
+                    .or_else(|| json["extractor_key"].as_str())
+                    .unwrap_or("Youtube")
+                    .to_ascii_lowercase();
+                if ie_key.contains("youtube") && !raw_id.contains(['/', '?', '&']) {
+                    Some(format!("https://www.youtube.com/watch?v={raw_id}"))
+                } else {
+                    None
+                }
+            });
+
+        let Some(url) = item_url else {
+            continue;
+        };
+
+        valid_total += 1;
+        if entries.len() < MAX_PLAYLIST_ENTRIES {
+            entries.push(YtdlpPlaylistItem {
+                id,
+                title: item_title,
+                url,
+                duration_string: item["duration_string"].as_str().map(ToOwned::to_owned),
+                uploader: item["uploader"]
+                    .as_str()
+                    .or_else(|| item["channel"].as_str())
+                    .map(ToOwned::to_owned),
+            });
+        }
+    }
+
+    if entries.is_empty() {
+        bail!("No downloadable items were found in this playlist.");
+    }
+
+    let total_count = json["playlist_count"]
+        .as_u64()
+        .map(|count| (count as usize).max(valid_total))
+        .unwrap_or(valid_total);
+
+    Ok(YtdlpPlaylistInfo {
+        title,
+        webpage_url,
+        total_count,
+        entries,
+    })
+}
 
 /// Parse the JSON output from yt-dlp -J into our structured type.
 fn parse_video_info(json: &Value) -> anyhow::Result<YtdlpVideoInfo> {
@@ -242,6 +407,11 @@ fn parse_video_info(json: &Value) -> anyhow::Result<YtdlpVideoInfo> {
 fn parse_format_info(format: &Value) -> Option<YtdlpFormatInfo> {
     let format_id = format["format_id"].as_str()?.to_string();
     let extension = format["ext"].as_str().unwrap_or("unknown").to_string();
+    let resolution = format["resolution"].as_str().map(ToOwned::to_owned);
+    let height = format["height"]
+        .as_u64()
+        .filter(|&h| h > 0)
+        .or_else(|| parse_height_from_resolution(resolution.as_deref()));
     let vcodec = format["vcodec"].as_str().map(ToOwned::to_owned);
     let acodec = format["acodec"].as_str().map(ToOwned::to_owned);
 
@@ -251,7 +421,8 @@ fn parse_format_info(format: &Value) -> Option<YtdlpFormatInfo> {
     Some(YtdlpFormatInfo {
         format_id,
         extension,
-        resolution: format["resolution"].as_str().map(ToOwned::to_owned),
+        resolution,
+        height,
         fps: format["fps"].as_f64(),
         filesize: format["filesize"].as_u64(),
         filesize_approx: format["filesize_approx"].as_u64(),
@@ -285,9 +456,23 @@ pub async fn start_ytdlp_download_payload(
 
     let ytdlp_path = resolve_tool_path(&app_handle, if cfg!(target_os = "windows") { "yt-dlp.exe" } else { "yt-dlp" });
     let ffmpeg_dir = resolve_ffmpeg_dir(&app_handle);
+    let ffmpeg_available = ffmpeg_dir.is_some()
+        || run_tool_version(
+            &resolve_tool_path(
+                &app_handle,
+                if cfg!(target_os = "windows") {
+                    "ffmpeg.exe"
+                } else {
+                    "ffmpeg"
+                },
+            ),
+            "-version",
+        )
+        .await
+        .is_ok();
 
     // Build the yt-dlp command arguments
-    let args = build_download_args(&options, ffmpeg_dir.as_deref());
+    let args = build_download_args(&options, ffmpeg_dir.as_deref(), ffmpeg_available);
 
     let mut cmd = TokioCommand::new(&ytdlp_path);
     cmd.args(&args);
@@ -457,11 +642,13 @@ pub async fn start_ytdlp_download_payload(
             message: "Download completed successfully.".into(),
         })
     } else {
-        let error_summary = error_lines
+        let combined_stderr = error_lines.join("\n");
+        let raw_summary = error_lines
             .iter()
             .find(|line| line.contains("ERROR"))
             .cloned()
             .unwrap_or_else(|| "yt-dlp download failed.".into());
+        let error_summary = format_ytdlp_error_with_hint(&raw_summary, &combined_stderr);
 
         emit_ytdlp_progress(
             &app_handle,
@@ -587,10 +774,67 @@ pub async fn update_ytdlp_payload(
 // Argument building
 // ---------------------------------------------------------------------------
 
+fn command_exists_in_path(binary_name: &str) -> bool {
+    let Some(path_var) = std::env::var_os("PATH") else {
+        return false;
+    };
+    std::env::split_paths(&path_var).any(|dir| dir.join(binary_name).is_file())
+}
+
+fn resolve_fallback_js_runtime() -> Option<&'static str> {
+    let deno_bin = if cfg!(target_os = "windows") {
+        "deno.exe"
+    } else {
+        "deno"
+    };
+    if command_exists_in_path(deno_bin) {
+        return None;
+    }
+
+    let node_bin = if cfg!(target_os = "windows") {
+        "node.exe"
+    } else {
+        "node"
+    };
+    if command_exists_in_path(node_bin) {
+        Some("node")
+    } else {
+        None
+    }
+}
+
+fn format_ytdlp_error_with_hint(raw_error: &str, context_output: &str) -> String {
+    let combined = format!("{raw_error}\n{context_output}").to_ascii_lowercase();
+    let needs_update_hint = combined.contains("http error 403")
+        || combined.contains("403: forbidden")
+        || combined.contains("deprecated")
+        || combined.contains("requested format is not available")
+        || combined.contains("sign in to confirm")
+        || combined.contains("nsig");
+    let needs_js_hint = combined.contains("javascript runtime")
+        || combined.contains("only deno is enabled by default")
+        || combined.contains("wiki/ejs");
+
+    let mut hints = Vec::new();
+    if needs_update_hint {
+        hints.push("Click Update yt-dlp in the top bar and retry.");
+    }
+    if needs_js_hint {
+        hints.push("YouTube JS challenge solving requires Deno or Node.js installed in PATH.");
+    }
+
+    if hints.is_empty() {
+        raw_error.to_string()
+    } else {
+        format!("{} ({})", raw_error.trim(), hints.join(" "))
+    }
+}
+
 /// Build yt-dlp command arguments from download options.
 fn build_download_args(
     options: &YtdlpDownloadOptions,
     ffmpeg_dir: Option<&std::path::Path>,
+    ffmpeg_available: bool,
 ) -> Vec<String> {
     let mut args: Vec<String> = Vec::new();
 
@@ -604,6 +848,11 @@ fn build_download_args(
     if let Some(dir) = ffmpeg_dir {
         args.push("--ffmpeg-location".into());
         args.push(dir.to_string_lossy().into_owned());
+    }
+
+    if let Some(js_runtime) = resolve_fallback_js_runtime() {
+        args.push("--js-runtimes".into());
+        args.push(js_runtime.into());
     }
 
     // Output template
@@ -650,6 +899,33 @@ fn build_download_args(
                     args.push("ffmpeg:-c:v copy -c:a aac -b:a 192k".into());
                 }
             }
+
+            if options.download_subtitles {
+                let lang = options
+                    .subtitle_lang
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or("en");
+                args.push("--write-subs".into());
+                args.push("--write-auto-subs".into());
+                args.push("--sub-langs".into());
+                args.push(lang.to_string());
+
+                if let Some(sub_fmt) = options
+                    .subtitle_format
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
+                    args.push("--sub-format".into());
+                    args.push(sub_fmt.to_string());
+                    if ffmpeg_available {
+                        args.push("--convert-subs".into());
+                        args.push(sub_fmt.to_string());
+                    }
+                }
+            }
         }
     }
 
@@ -660,7 +936,7 @@ fn build_download_args(
     args
 }
 
-/// Validate filename template, quality, and container options against unsafe inputs.
+/// Validate filename template, quality, container, and subtitle options against unsafe inputs.
 fn validate_download_options(options: &YtdlpDownloadOptions) -> anyhow::Result<()> {
     let template = options.filename_template.trim();
     if template.is_empty() {
@@ -691,6 +967,26 @@ fn validate_download_options(options: &YtdlpDownloadOptions) -> anyhow::Result<(
     if let Some(ref afmt) = options.audio_format {
         if !matches!(afmt.as_str(), "mp3" | "m4a" | "opus" | "flac" | "wav" | "aac") {
             bail!("Unsupported audio format: {afmt}");
+        }
+    }
+
+    if let Some(ref sub_lang) = options.subtitle_lang {
+        let lang = sub_lang.trim();
+        if !lang.is_empty() {
+            let lang_re = SUBTITLE_LANG_RE.get_or_init(|| {
+                Regex::new(r"^[A-Za-z0-9_][A-Za-z0-9_-]*(?:,[A-Za-z0-9_][A-Za-z0-9_-]*)*$")
+                    .expect("SUBTITLE_LANG_RE is valid")
+            });
+            if lang.chars().count() > 32 || !lang_re.is_match(lang) {
+                bail!("Invalid subtitle language filter: {lang}");
+            }
+        }
+    }
+
+    if let Some(ref sub_fmt) = options.subtitle_format {
+        let fmt = sub_fmt.trim();
+        if !fmt.is_empty() && !matches!(fmt, "srt" | "vtt" | "ass") {
+            bail!("Unsupported subtitle format: {fmt}");
         }
     }
 
@@ -1053,5 +1349,102 @@ mod tests {
             merge.message.as_deref(),
             Some("Merging video and audio with ffmpeg...")
         );
+    }
+
+    fn base_download_options() -> YtdlpDownloadOptions {
+        YtdlpDownloadOptions {
+            url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ".into(),
+            download_type: "video".into(),
+            video_quality: Some("1080".into()),
+            video_format: Some("mp4".into()),
+            audio_format: None,
+            output_folder: "C:/Downloads".into(),
+            filename_template: "%(title)s.%(ext)s".into(),
+            download_id: "dl-1".into(),
+            download_subtitles: false,
+            subtitle_lang: None,
+            subtitle_format: None,
+        }
+    }
+
+    #[test]
+    fn build_download_args_includes_subtitle_and_convert_flags_when_enabled() {
+        let mut opts = base_download_options();
+        opts.download_subtitles = true;
+        opts.subtitle_lang = Some("en,id".into());
+        opts.subtitle_format = Some("srt".into());
+
+        let args = build_download_args(&opts, None, true);
+        assert!(args.windows(2).any(|w| w == ["--sub-langs", "en,id"]));
+        assert!(args.contains(&"--write-subs".to_string()));
+        assert!(args.contains(&"--write-auto-subs".to_string()));
+        assert!(args.windows(2).any(|w| w == ["--sub-format", "srt"]));
+        assert!(args.windows(2).any(|w| w == ["--convert-subs", "srt"]));
+    }
+
+    #[test]
+    fn validate_download_options_rejects_malformed_subtitle_lang_or_format() {
+        let over_limit = "a".repeat(33);
+        for bad_lang in ["--exec", "en;rm", "../sub", "-en", "en,-exec", "en.*", over_limit.as_str()] {
+            let mut opts = base_download_options();
+            opts.download_subtitles = true;
+            opts.subtitle_lang = Some(bad_lang.into());
+            assert!(
+                validate_download_options(&opts).is_err(),
+                "expected error for subtitle_lang={bad_lang}"
+            );
+        }
+
+        let mut opts = base_download_options();
+        opts.subtitle_format = Some("exe".into());
+        assert!(validate_download_options(&opts).is_err());
+    }
+
+    #[test]
+    fn parse_playlist_info_extracts_valid_entries_and_caps_at_100() {
+        let mut raw_entries = Vec::new();
+        raw_entries.push(Value::Null);
+        for i in 1..=105 {
+            raw_entries.push(serde_json::json!({
+                "id": format!("vid{i}"),
+                "title": format!("Video {i}"),
+                "ie_key": "Youtube",
+                "duration_string": "03:20",
+                "uploader": "Forion Channel"
+            }));
+        }
+
+        let fixture = serde_json::json!({
+            "_type": "playlist",
+            "title": "Sample Mix",
+            "webpage_url": "https://www.youtube.com/playlist?list=PL123",
+            "playlist_count": 105,
+            "entries": raw_entries
+        });
+
+        let parsed = parse_playlist_info(&fixture).expect("playlist JSON should parse");
+        assert_eq!(parsed.title, "Sample Mix");
+        assert_eq!(parsed.total_count, 105);
+        assert_eq!(parsed.entries.len(), 100);
+        assert_eq!(
+            parsed.entries[0].url,
+            "https://www.youtube.com/watch?v=vid1"
+        );
+    }
+
+    #[test]
+    fn format_ytdlp_error_with_hint_adds_update_and_js_runtime_guidance() {
+        let msg_403 = format_ytdlp_error_with_hint("ERROR: HTTP Error 403: Forbidden", "");
+        assert!(msg_403.contains("Update yt-dlp"));
+
+        let msg_js = format_ytdlp_error_with_hint(
+            "ERROR: Requested format is not available.",
+            "WARNING: [youtube] No supported JavaScript runtime could be found.",
+        );
+        assert!(msg_js.contains("Update yt-dlp"));
+        assert!(msg_js.contains("Deno or Node.js"));
+
+        let msg_plain = format_ytdlp_error_with_hint("ERROR: Video unavailable", "");
+        assert_eq!(msg_plain, "ERROR: Video unavailable");
     }
 }

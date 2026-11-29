@@ -12,8 +12,37 @@ import {
 } from "@/lib/tauri";
 import { getCachedLocalIp, getCachedLocalIpSnapshot } from "@/services/system-cache";
 import type { AppBootstrapState } from "@/types/app";
-import type { NetworkToolkitState } from "./network-toolkit.types";
-import { parsePortInput } from "./network-toolkit.utils";
+import {
+  MAX_NETWORK_HISTORY,
+  type NetworkHistoryEntry,
+  type NetworkToolkitState,
+} from "./network-toolkit.types";
+import {
+  formatHistorySummaryCopy,
+  parsePortInput,
+  prependNetworkHistory,
+} from "./network-toolkit.utils";
+
+const NETWORK_HISTORY_STORAGE_KEY = "forion.network.history.v1";
+
+function loadSessionHistory(): NetworkHistoryEntry[] {
+  try {
+    const raw = sessionStorage.getItem(NETWORK_HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed.slice(0, MAX_NETWORK_HISTORY) as NetworkHistoryEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveSessionHistory(entries: NetworkHistoryEntry[]) {
+  try {
+    sessionStorage.setItem(NETWORK_HISTORY_STORAGE_KEY, JSON.stringify(entries));
+  } catch {
+    // Ignore restricted sessionStorage environments
+  }
+}
 
 export function useNetworkToolkit(bootstrap: AppBootstrapState) {
   const isDesktopRuntime = bootstrap.source === "rust";
@@ -33,8 +62,25 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
       subnet: { status: "idle" },
       wifiNetworks: { status: "idle" },
       activeWifi: { status: "idle" },
+      history: loadSessionHistory(),
     };
   });
+
+  const appendHistory = useCallback((entry: Omit<NetworkHistoryEntry, "id" | "timestamp">) => {
+    const nextEntry: NetworkHistoryEntry = {
+      ...entry,
+      id: crypto.randomUUID(),
+      timestamp: new Date().toISOString(),
+    };
+    setState((current) => {
+      const nextHistory = prependNetworkHistory(current.history, nextEntry, MAX_NETWORK_HISTORY);
+      saveSessionHistory(nextHistory);
+      return {
+        ...current,
+        history: nextHistory,
+      };
+    });
+  }, []);
 
   const copyDiagnostic = useEffectEvent(async (label: string, content: string) => {
     if (!content.trim()) {
@@ -85,8 +131,8 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
     }
   }, [isDesktopRuntime]);
 
-  const runDnsLookup = useEffectEvent(async () => {
-    const domain = state.dnsDomain.trim();
+  const runDnsLookup = useEffectEvent(async (overrideDomain?: string) => {
+    const domain = (overrideDomain ?? state.dnsDomain).trim();
 
     if (!domain) {
       notify.error("Domain is required", "Enter a domain or host for DNS lookup.");
@@ -101,6 +147,7 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
     startTransition(() => {
       setState((current) => ({
         ...current,
+        dnsDomain: domain,
         dns: { status: "loading" },
       }));
     });
@@ -113,6 +160,14 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
           dns: { status: "ready", data: result },
         }));
       });
+      appendHistory({
+        tool: "dns",
+        target: result.domain,
+        paramsLabel: "System Resolver",
+        status: result.addresses.length > 0 ? "success" : "warning",
+        summary: `${result.addresses.length} address(es) resolved`,
+        payloadSnapshot: { dnsDomain: domain },
+      });
       notify.success("DNS lookup finished", `${result.addresses.length} addresses found for ${result.domain}.`);
     } catch (error) {
       const message = error instanceof Error ? error.message : "DNS lookup could not be processed.";
@@ -122,12 +177,20 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
           dns: { status: "error", errorMessage: message },
         }));
       });
+      appendHistory({
+        tool: "dns",
+        target: domain,
+        paramsLabel: "System Resolver",
+        status: "error",
+        summary: message,
+        payloadSnapshot: { dnsDomain: domain },
+      });
       notify.error("DNS lookup failed", message);
     }
   });
 
-  const runPingHost = useEffectEvent(async () => {
-    const host = state.pingHost.trim();
+  const runPingHost = useEffectEvent(async (overrideHost?: string) => {
+    const host = (overrideHost ?? state.pingHost).trim();
 
     if (!host) {
       notify.error("Host is required", "Enter a host or IP for ping.");
@@ -142,6 +205,7 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
     startTransition(() => {
       setState((current) => ({
         ...current,
+        pingHost: host,
         ping: { status: "loading" },
       }));
     });
@@ -154,6 +218,14 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
           ping: { status: "ready", data: result },
         }));
       });
+      appendHistory({
+        tool: "ping",
+        target: result.host,
+        paramsLabel: `${result.durationMs} ms`,
+        status: result.reachable ? "success" : "warning",
+        summary: result.summary,
+        payloadSnapshot: { pingHost: host },
+      });
       notify.success("Ping finished", result.summary);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Ping could not be processed.";
@@ -163,13 +235,22 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
           ping: { status: "error", errorMessage: message },
         }));
       });
+      appendHistory({
+        tool: "ping",
+        target: host,
+        paramsLabel: "ICMP Ping",
+        status: "error",
+        summary: message,
+        payloadSnapshot: { pingHost: host },
+      });
       notify.error("Ping failed", message);
     }
   });
 
-  const runPortCheck = useEffectEvent(async () => {
-    const host = state.portHost.trim();
-    const parsedPort = parsePortInput(state.portValue);
+  const runPortCheck = useEffectEvent(async (overrideHost?: string, overridePort?: string) => {
+    const host = (overrideHost ?? state.portHost).trim();
+    const rawPort = overridePort ?? state.portValue;
+    const parsedPort = parsePortInput(rawPort);
 
     if (!host) {
       notify.error("Host is required", "Enter a host for the port checker.");
@@ -189,6 +270,8 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
     startTransition(() => {
       setState((current) => ({
         ...current,
+        portHost: host,
+        portValue: String(parsedPort),
         port: { status: "loading" },
       }));
     });
@@ -201,6 +284,14 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
           port: { status: "ready", data: result },
         }));
       });
+      appendHistory({
+        tool: "port",
+        target: `${result.host}:${result.port}`,
+        paramsLabel: `Port: ${result.port}`,
+        status: result.isOpen ? "success" : "warning",
+        summary: result.summary,
+        payloadSnapshot: { portHost: host, portValue: String(parsedPort) },
+      });
       notify.success("Port check finished", result.summary);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Port Checker could not be processed.";
@@ -210,12 +301,20 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
           port: { status: "error", errorMessage: message },
         }));
       });
+      appendHistory({
+        tool: "port",
+        target: `${host}:${parsedPort}`,
+        paramsLabel: `Port: ${parsedPort}`,
+        status: "error",
+        summary: message,
+        payloadSnapshot: { portHost: host, portValue: String(parsedPort) },
+      });
       notify.error("Port check failed", message);
     }
   });
 
-  const runHttpStatusCheck = useEffectEvent(async () => {
-    const url = state.httpUrl.trim();
+  const runHttpStatusCheck = useEffectEvent(async (overrideUrl?: string) => {
+    const url = (overrideUrl ?? state.httpUrl).trim();
 
     if (!url) {
       notify.error("URL is required", "Enter a URL for the HTTP status checker.");
@@ -230,6 +329,7 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
     startTransition(() => {
       setState((current) => ({
         ...current,
+        httpUrl: url,
         http: { status: "loading" },
       }));
     });
@@ -242,6 +342,14 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
           http: { status: "ready", data: result },
         }));
       });
+      appendHistory({
+        tool: "http",
+        target: result.finalUrl || result.url,
+        paramsLabel: `HTTP ${result.statusCode}`,
+        status: result.ok ? "success" : "warning",
+        summary: result.summary,
+        payloadSnapshot: { httpUrl: url },
+      });
       notify.success("HTTP status finished", result.summary);
     } catch (error) {
       const message = error instanceof Error ? error.message : "HTTP status checker could not be processed.";
@@ -251,9 +359,52 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
           http: { status: "error", errorMessage: message },
         }));
       });
+      appendHistory({
+        tool: "http",
+        target: url,
+        paramsLabel: "HTTP Check",
+        status: "error",
+        summary: message,
+        payloadSnapshot: { httpUrl: url },
+      });
       notify.error("HTTP status failed", message);
     }
   });
+
+  const rerunHistoryEntry = useEffectEvent((entry: NetworkHistoryEntry) => {
+    switch (entry.tool) {
+      case "dns":
+        void runDnsLookup(entry.payloadSnapshot.dnsDomain ?? entry.target);
+        break;
+      case "ping":
+        void runPingHost(entry.payloadSnapshot.pingHost ?? entry.target);
+        break;
+      case "port":
+        void runPortCheck(entry.payloadSnapshot.portHost, entry.payloadSnapshot.portValue);
+        break;
+      case "http":
+        void runHttpStatusCheck(entry.payloadSnapshot.httpUrl ?? entry.target);
+        break;
+    }
+  });
+
+  const copyHistorySummary = useEffectEvent((entry: NetworkHistoryEntry) => {
+    void copyDiagnostic(`${entry.tool.toUpperCase()} history`, formatHistorySummaryCopy(entry));
+  });
+
+  const removeHistoryEntry = useCallback((id: string) => {
+    setState((current) => {
+      const nextHistory = current.history.filter((entry) => entry.id !== id);
+      saveSessionHistory(nextHistory);
+      return { ...current, history: nextHistory };
+    });
+  }, []);
+
+  const clearHistory = useCallback(() => {
+    saveSessionHistory([]);
+    setState((current) => ({ ...current, history: [] }));
+    notify.info("History cleared", "Session diagnostics history has been cleared.");
+  }, []);
 
   const runSubnetScan = useCallback(async () => {
     if (!isDesktopRuntime) {
@@ -402,6 +553,10 @@ export function useNetworkToolkit(bootstrap: AppBootstrapState) {
     runPingHost: () => void runPingHost(),
     runPortCheck: () => void runPortCheck(),
     runHttpStatusCheck: () => void runHttpStatusCheck(),
+    rerunHistoryEntry: (entry: NetworkHistoryEntry) => rerunHistoryEntry(entry),
+    copyHistorySummary: (entry: NetworkHistoryEntry) => copyHistorySummary(entry),
+    removeHistoryEntry,
+    clearHistory,
     runSubnetScan,
     loadWifiNetworks,
     refreshActiveWifi,

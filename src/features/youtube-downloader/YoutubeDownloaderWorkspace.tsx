@@ -15,6 +15,7 @@ import { PageSection } from "@/components/common/PageSection";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import type { AppBootstrapState } from "@/types/app";
+import { BatchQueuePanel } from "./BatchQueuePanel";
 import { DownloadOptionsPanel } from "./DownloadOptionsPanel";
 import { DownloadProgressPanel } from "./DownloadProgressPanel";
 import { VideoInfoCard } from "./VideoInfoCard";
@@ -29,9 +30,11 @@ export function YoutubeDownloaderWorkspace() {
   const isAnalyzing = dl.status === "analyzing";
   const isDownloading = dl.status === "downloading";
   const isCompleted = dl.status === "completed";
-  const isBusy = isAnalyzing || isDownloading;
-  const canAnalyze = isValidUrl(dl.url) && !isBusy && Boolean(dl.availability?.ytdlpAvailable);
-  const canDownload = Boolean(dl.videoInfo && dl.outputFolder && !isBusy && dl.availability?.ytdlpAvailable);
+  const isBusy = isAnalyzing || isDownloading || dl.isQueueRunning;
+  const ytdlpReady = Boolean(dl.availability?.ytdlpAvailable);
+  const canAnalyze = isValidUrl(dl.url) && !isBusy && ytdlpReady;
+  const canDownload = Boolean(dl.videoInfo && dl.outputFolder && !isBusy && ytdlpReady);
+  const canEnqueueCurrent = isValidUrl(dl.url) && !isBusy;
 
   return (
     <div className="space-y-4">
@@ -87,7 +90,7 @@ export function YoutubeDownloaderWorkspace() {
             leadingIcon={RefreshCw}
             onClick={dl.updateYtdlp}
             loading={dl.isUpdating}
-            disabled={dl.isUpdating || isDownloading}
+            disabled={dl.isUpdating || isDownloading || dl.isQueueRunning}
           >
             Update yt-dlp
           </Button>
@@ -113,7 +116,7 @@ export function YoutubeDownloaderWorkspace() {
                 value={dl.url}
                 onChange={(e) => dl.setUrl(e.target.value)}
                 icon={Link}
-                disabled={isDownloading}
+                disabled={isDownloading || dl.isQueueRunning}
               />
 
               <div className="flex flex-wrap gap-2">
@@ -125,7 +128,7 @@ export function YoutubeDownloaderWorkspace() {
                 >
                   Analyze URL
                 </Button>
-                {dl.videoInfo && !isDownloading && (
+                {dl.videoInfo && !isDownloading && !dl.isQueueRunning && (
                   <Button type="button" variant="outline" leadingIcon={RotateCcw} onClick={dl.resetState}>
                     Reset
                   </Button>
@@ -134,34 +137,40 @@ export function YoutubeDownloaderWorkspace() {
             </form>
           </PageSection>
 
-          {/* Download options - only show after analysis */}
-          {dl.videoInfo && (
-            <DownloadOptionsPanel
-              downloadType={dl.downloadType}
-              videoQuality={dl.videoQuality}
-              videoFormat={dl.videoFormat}
-              audioFormat={dl.audioFormat}
-              outputFolder={dl.outputFolder}
-              outputFolderSource={dl.outputFolderSource}
-              canUseDefaultFolder={dl.canUseDefaultFolder}
-              filenameTemplate={dl.filenameTemplate}
-              disabled={isDownloading}
-              isDownloading={isDownloading}
-              isCompleted={isCompleted}
-              canDownload={canDownload}
-              outputPath={dl.outputPath}
-              onDownloadTypeChange={dl.setDownloadType}
-              onVideoQualityChange={dl.setVideoQuality}
-              onVideoFormatChange={dl.setVideoFormat}
-              onAudioFormatChange={dl.setAudioFormat}
-              onFilenameTemplateChange={dl.setFilenameTemplate}
-              onPickFolder={dl.pickOutputFolder}
-              onUseDefaultFolder={dl.useDefaultOutputFolder}
-              onStartDownload={dl.startDownload}
-              onCancelDownload={dl.cancelDownload}
-              onOpenOutputFolder={dl.openOutputFolder}
-            />
-          )}
+          <DownloadOptionsPanel
+            formats={dl.videoInfo?.formats}
+            downloadType={dl.downloadType}
+            videoQuality={dl.videoQuality}
+            videoFormat={dl.videoFormat}
+            audioFormat={dl.audioFormat}
+            downloadSubtitles={dl.downloadSubtitles}
+            subtitleLang={dl.subtitleLang}
+            subtitleFormat={dl.subtitleFormat}
+            outputFolder={dl.outputFolder}
+            outputFolderSource={dl.outputFolderSource}
+            canUseDefaultFolder={dl.canUseDefaultFolder}
+            filenameTemplate={dl.filenameTemplate}
+            disabled={isDownloading || dl.isQueueRunning}
+            isDownloading={isDownloading}
+            isCompleted={isCompleted}
+            canDownload={canDownload}
+            canEnqueue={canEnqueueCurrent}
+            outputPath={dl.outputPath}
+            onDownloadTypeChange={dl.setDownloadType}
+            onVideoQualityChange={dl.setVideoQuality}
+            onVideoFormatChange={dl.setVideoFormat}
+            onAudioFormatChange={dl.setAudioFormat}
+            onDownloadSubtitlesChange={dl.setDownloadSubtitles}
+            onSubtitleLangChange={dl.setSubtitleLang}
+            onSubtitleFormatChange={dl.setSubtitleFormat}
+            onFilenameTemplateChange={dl.setFilenameTemplate}
+            onPickFolder={dl.pickOutputFolder}
+            onUseDefaultFolder={dl.useDefaultOutputFolder}
+            onStartDownload={dl.startDownload}
+            onCancelDownload={dl.cancelDownload}
+            onAddCurrentToQueue={dl.enqueueCurrentVideo}
+            onOpenOutputFolder={dl.openOutputFolder}
+          />
         </div>
 
         {/* Right column: Info + Progress */}
@@ -180,9 +189,14 @@ export function YoutubeDownloaderWorkspace() {
             </PageSection>
           )}
 
-          {(isDownloading || isCompleted || dl.status === "failed" || dl.status === "cancelled" || dl.logLines.length > 0) && (
+          {(isDownloading ||
+            dl.isQueueRunning ||
+            isCompleted ||
+            dl.status === "failed" ||
+            dl.status === "cancelled" ||
+            dl.logLines.length > 0) && (
             <DownloadProgressPanel
-              status={dl.status}
+              status={dl.isQueueRunning ? "downloading" : dl.status}
               progressPercent={dl.progressPercent}
               speed={dl.progressSpeed}
               eta={dl.progressEta}
@@ -198,6 +212,33 @@ export function YoutubeDownloaderWorkspace() {
           )}
         </div>
       </div>
+
+      <BatchQueuePanel
+        batchInput={dl.batchInput}
+        playlistUrl={dl.playlistUrl}
+        playlistInfo={dl.playlistInfo}
+        isLoadingPlaylist={dl.isLoadingPlaylist}
+        playlistError={dl.playlistError}
+        selectedPlaylistIds={dl.selectedPlaylistIds}
+        queue={dl.queue}
+        isQueueRunning={dl.isQueueRunning}
+        isSingleDownloading={isDownloading}
+        ytdlpAvailable={ytdlpReady}
+        outputFolder={dl.outputFolder}
+        onBatchInputChange={dl.setBatchInput}
+        onPlaylistUrlChange={dl.setPlaylistUrl}
+        onEnqueueBatchUrls={dl.enqueueBatchUrls}
+        onLoadPlaylist={dl.loadPlaylist}
+        onTogglePlaylistEntry={dl.togglePlaylistEntry}
+        onSelectAllPlaylist={dl.selectAllPlaylist}
+        onDeselectAllPlaylist={dl.deselectAllPlaylist}
+        onEnqueueSelectedPlaylist={dl.enqueueSelectedPlaylist}
+        onStartQueue={dl.startQueue}
+        onCancelQueue={dl.cancelQueue}
+        onRetryItem={dl.retryQueueItem}
+        onRemoveItem={dl.removeQueueItem}
+        onClearCompleted={dl.clearCompletedQueue}
+      />
 
       {/* Legal disclaimer */}
       <p className="text-center text-[11px] leading-4 text-(--text-muted)">

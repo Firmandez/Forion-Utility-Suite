@@ -1,6 +1,6 @@
 [package]
 name = "forion-utility-suite"
-version = "0.8.1"
+version = "0.9.0"
 description = "Cross-platform offline-first desktop utility suite"
 authors = ["Firmandez"]
 license = "MIT"
@@ -20,6 +20,8 @@ base64 = "0.22"
 chrono = { version = "0.4", features = ["serde"] }
 hickory-resolver = "0.25"
 image = { version = "0.25", default-features = false, features = ["avif", "bmp", "ico", "jpeg", "png", "pnm", "qoi", "tga", "tiff", "webp"] }
+img-parts = "0.3"
+kamadak-exif = "0.5"
 local-ip-address = "0.6"
 lopdf = "0.35"
 md5 = "0.7"

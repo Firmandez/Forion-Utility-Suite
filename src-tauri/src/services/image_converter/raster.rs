@@ -2,6 +2,20 @@ use image::{imageops::FilterType, DynamicImage, Rgb, RgbImage};
 
 use crate::models::ImageResizeOptionsPayload;
 
+/// Normalizes pixels to upright display coordinates according to EXIF Orientation tags 1..=8.
+pub fn apply_exif_orientation(image: DynamicImage, orientation: Option<u32>) -> DynamicImage {
+    match orientation {
+        Some(2) => image.fliph(),
+        Some(3) => image.rotate180(),
+        Some(4) => image.flipv(),
+        Some(5) => image.rotate90().fliph(),
+        Some(6) => image.rotate90(),
+        Some(7) => image.rotate270().fliph(),
+        Some(8) => image.rotate270(),
+        _ => image,
+    }
+}
+
 pub fn apply_resize(image: DynamicImage, resize: &ImageResizeOptionsPayload) -> DynamicImage {
     if !resize.enabled {
         return image;

@@ -13,8 +13,9 @@ use super::super::file_io::map_file_io_error;
 use super::super::progress::{emit_image_conversion_progress, ImageConversionProgressUpdate};
 use super::decoder::decode_image;
 use super::encoder::save_converted_image;
-use super::paths::{build_output_path, get_base_name};
-use super::raster::apply_resize;
+use super::exif::{preserve_exif_if_present, read_exif_orientation, strip_metadata_lossless};
+use super::paths::{build_clean_output_path, build_output_path, get_base_name};
+use super::raster::{apply_exif_orientation, apply_resize};
 
 pub async fn convert_images_payload(
     window: tauri::Window,
@@ -135,8 +136,16 @@ fn convert_single_image(
         bail!("Selected path is not a file: {}", source_path.display());
     }
 
+    if options.strip_only == Some(true) {
+        let output_path = build_clean_output_path(output_folder, &source_path)?;
+        strip_metadata_lossless(&source_path, &output_path)?;
+        return Ok(output_path);
+    }
+
+    let orientation = read_exif_orientation(&source_path);
     let decoded = decode_image(app_handle, &source_path)?;
-    let resized = apply_resize(decoded, &options.resize);
+    let oriented = apply_exif_orientation(decoded, orientation);
+    let resized = apply_resize(oriented, &options.resize);
     let output_path = build_output_path(output_folder, &source_path, &options.output_format)?;
     save_converted_image(
         app_handle,
@@ -146,6 +155,14 @@ fn convert_single_image(
         options.quality,
         options.compress,
     )?;
+
+    if options.strip_metadata == Some(false)
+        && !options.resize.enabled
+        && matches!(orientation, None | Some(1))
+    {
+        let _ = preserve_exif_if_present(&source_path, &output_path);
+    }
+
     Ok(output_path)
 }
 
@@ -171,6 +188,9 @@ fn validate_convert_options(options: &ConvertImagesOptionsPayload) -> anyhow::Re
     }
     if options.output_folder_path.trim().is_empty() {
         bail!("Choose an output folder before starting conversion.");
+    }
+    if options.strip_only == Some(true) {
+        return Ok(());
     }
     if !options.output_format.is_available() {
         bail!("HEIC and HEIF encoding/output is not supported.");
@@ -215,10 +235,63 @@ mod tests {
                 height: None,
             },
             compress: true,
+            strip_metadata: Some(true),
+            strip_only: None,
         };
         assert!(validate_convert_options(&options)
             .expect_err("validation should fail")
             .to_string()
             .contains("width and height are both empty"));
+    }
+
+    #[test]
+    fn normal_conversion_applies_exif_orientation_6_to_upright_dimensions() {
+        use image::DynamicImage;
+        use img_parts::jpeg::{markers, Jpeg, JpegSegment};
+
+        let dir = std::env::temp_dir().join(format!("forion-orient-conv-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).expect("temp dir should be created");
+        let base_path = dir.join("base.jpg");
+        let src_path = dir.join("orient6.jpg");
+        let out_path = dir.join("upright.png");
+
+        DynamicImage::new_rgb8(16, 8)
+            .save_with_format(&base_path, image::ImageFormat::Jpeg)
+            .expect("base jpeg should encode");
+        let mut jpeg =
+            Jpeg::from_bytes(fs::read(&base_path).expect("readable").into()).expect("parses");
+        jpeg.segments_mut().insert(
+            0,
+            JpegSegment::new_with_contents(
+                markers::APP1,
+                super::super::exif::tests::build_synthetic_exif_app1_with_orientation(6).into(),
+            ),
+        );
+        let mut src_bytes = Vec::new();
+        jpeg.encoder().write_to(&mut src_bytes).expect("writes src");
+        fs::write(&src_path, src_bytes).expect("writes file");
+
+        let orientation = read_exif_orientation(&src_path);
+        assert_eq!(orientation, Some(6));
+        let decoded = image::open(&src_path).expect("source decodes");
+        assert_eq!((decoded.width(), decoded.height()), (16, 8));
+
+        let oriented = apply_exif_orientation(decoded, orientation);
+        let resized = apply_resize(
+            oriented,
+            &ImageResizeOptionsPayload {
+                enabled: false,
+                width: None,
+                height: None,
+            },
+        );
+        resized
+            .save_with_format(&out_path, image::ImageFormat::Png)
+            .expect("output png should save");
+
+        let final_img = image::open(&out_path).expect("output decodes");
+        assert_eq!((final_img.width(), final_img.height()), (8, 16));
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

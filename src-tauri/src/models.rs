@@ -96,6 +96,10 @@ pub struct ConvertImagesOptionsPayload {
     pub quality: Option<u8>,
     pub resize: ImageResizeOptionsPayload,
     pub compress: bool,
+    #[serde(default)]
+    pub strip_metadata: Option<bool>,
+    #[serde(default)]
+    pub strip_only: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -182,6 +186,7 @@ pub struct PdfSplitResponsePayload {
     pub output_dir: String,
     pub generated_files: Vec<String>,
     pub total_pages: usize,
+    pub processed_pages: usize,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -313,6 +318,7 @@ pub struct YtdlpFormatInfo {
     pub format_id: String,
     pub extension: String,
     pub resolution: Option<String>,
+    pub height: Option<u64>,
     pub fps: Option<f64>,
     pub filesize: Option<u64>,
     pub filesize_approx: Option<u64>,
@@ -323,6 +329,25 @@ pub struct YtdlpFormatInfo {
     pub format_note: Option<String>,
     pub has_video: bool,
     pub has_audio: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct YtdlpPlaylistItem {
+    pub id: String,
+    pub title: String,
+    pub url: String,
+    pub duration_string: Option<String>,
+    pub uploader: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct YtdlpPlaylistInfo {
+    pub title: String,
+    pub webpage_url: Option<String>,
+    pub total_count: usize,
+    pub entries: Vec<YtdlpPlaylistItem>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -353,6 +378,10 @@ pub struct YtdlpDownloadOptions {
     pub output_folder: String,
     pub filename_template: String,
     pub download_id: String,
+    #[serde(default)]
+    pub download_subtitles: bool,
+    pub subtitle_lang: Option<String>,
+    pub subtitle_format: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -384,4 +413,24 @@ pub struct YtdlpUpdateResult {
     pub old_version: Option<String>,
     pub new_version: Option<String>,
     pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageExifFieldPayload {
+    pub tag: String,
+    pub value: String,
+    pub category: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageExifReportPayload {
+    pub path: String,
+    pub has_exif: bool,
+    pub has_gps: bool,
+    pub has_non_default_orientation: bool,
+    pub summary_count: usize,
+    pub fields: Vec<ImageExifFieldPayload>,
+    pub note: Option<String>,
 }
